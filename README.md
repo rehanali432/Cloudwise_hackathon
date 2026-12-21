@@ -4,7 +4,7 @@
 
 CloudWise is a cloud service-model and deployment-model recommendation platform with monthly cost estimation and 24-hour elasticity simulation.
 
-> **Current Status:** Phase 7 (P7) — Elasticity Simulator complete.
+> **Current Status:** Phase 8 (P8) — Supabase Database Integration complete.
 
 ---
 
