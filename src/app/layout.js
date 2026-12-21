@@ -12,9 +12,12 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata = {
-  title: "CloudWise — Cloud Service & Cost Advisor",
+  title: {
+    default: "CloudWise — Cloud Service & Cost Advisor",
+    template: "%s · CloudWise",
+  },
   description:
-    "Cloud service-model and deployment-model recommendation platform with cost estimation and elasticity simulation.",
+    "Cloud service-model and deployment-model recommendation platform with monthly cost estimation and 24-hour elasticity simulation.",
 };
 
 export default function RootLayout({ children }) {
@@ -23,7 +26,7 @@ export default function RootLayout({ children }) {
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col bg-[#F6F8FC] text-[#111827] font-sans">
+      <body className="min-h-full flex flex-col bg-[#F6F8FC] text-[#111827] font-sans selection:bg-[#4F8CFF]/20 selection:text-[#0B1020]">
         {children}
       </body>
     </html>

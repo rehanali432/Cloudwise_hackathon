@@ -4,15 +4,15 @@
 
 CloudWise is a cloud service-model and deployment-model recommendation platform with monthly cost estimation and 24-hour elasticity simulation.
 
-> **Current Status:** Phase 1 (P1) — Repository Inspection and Project Foundation complete.
+> **Current Status:** Phase 2 (P2) — Brand Identity and Design System complete.
 
 ---
 
 ## Technology Stack
 
 - **Framework:** Next.js (App Router, JavaScript)
-- **Styling:** Tailwind CSS
-- **UI Utilities & Icons:** `clsx`, `tailwind-merge`, `class-variance-authority`, `lucide-react`
+- **Styling:** Tailwind CSS v4 with custom CloudWise tokens
+- **UI Primitives & Icons:** Custom `cva` primitives (`src/components/ui`), `lucide-react`
 - **Charts:** `recharts`
 - **Database (Planned in P8):** Supabase PostgreSQL (Free Tier)
 - **Deployment Target:** Vercel (Free Tier)
@@ -29,9 +29,11 @@ CloudWise is a cloud service-model and deployment-model recommendation platform 
 ├── next.config.mjs       # Next.js configuration
 ├── package.json          # Project dependencies and scripts
 ├── public/               # Static assets
+├── tests/                # Automated Node test suites
 └── src/
-    ├── app/              # Next.js App Router pages and global styles
-    └── lib/              # Shared utilities and project metadata
+    ├── app/              # App Router pages, global styles, and (workspace) shells
+    ├── components/       # Brand identity, layout shells, and reusable UI primitives
+    └── lib/              # Design tokens, navigation config, and utilities
 ```
 
 ---
@@ -56,9 +58,10 @@ CloudWise is a cloud service-model and deployment-model recommendation platform 
    npm run dev
    ```
 
-4. Run lint and production build checks:
+4. Run automated checks (`test`, `lint`, and `build`):
 
    ```bash
+   npm test
    npm run lint
    npm run build
    ```

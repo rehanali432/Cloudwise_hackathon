@@ -1,11 +1,57 @@
 @import "tailwindcss";
 
+:root {
+  --cw-navy-deep: #0b1020;
+  --cw-navy-secondary: #111a2e;
+  --cw-blue-electric: #4f8cff;
+  --cw-blue-action: #2563eb;
+  --cw-cyan: #22d3ee;
+
+  --cw-canvas: #f6f8fc;
+  --cw-surface: #ffffff;
+  --cw-surface-muted: #f1f5f9;
+  --cw-border: #e2e8f0;
+  --cw-border-strong: #cbd5e1;
+
+  --cw-text-primary: #111827;
+  --cw-text-secondary: #64748b;
+
+  --cw-success: #059669;
+  --cw-warning: #d97706;
+  --cw-error: #dc2626;
+}
+
 @theme inline {
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+
+  --color-navy-950: var(--cw-navy-deep);
+  --color-navy-900: var(--cw-navy-secondary);
+  --color-electric-500: var(--cw-blue-electric);
+  --color-electric-600: var(--cw-blue-action);
+  --color-cyan-400: var(--cw-cyan);
+  --color-canvas: var(--cw-canvas);
+  --color-surface: var(--cw-surface);
+  --color-ink: var(--cw-text-primary);
+  --color-ink-muted: var(--cw-text-secondary);
+}
+
+html {
+  scroll-behavior: smooth;
 }
 
 body {
-  background-color: #f6f8fc;
-  color: #111827;
+  background-color: var(--cw-canvas);
+  color: var(--cw-text-primary);
+  text-rendering: optimizeLegibility;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Consistent accessible focus outline across interactive controls */
+:focus-visible {
+  outline: 2px solid var(--cw-blue-electric);
+  outline-offset: 2px;
 }
