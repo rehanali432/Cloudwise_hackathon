@@ -8,6 +8,7 @@ import {
   ArrowLeft,
   Check,
   Copy,
+  Download,
   GitCompareArrows,
   Globe2,
   Layers,
@@ -16,6 +17,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { formatInr } from "@/lib/cost-engine";
+import { downloadWorkloadPdfReport } from "@/lib/pdf-report";
 import { PageHeader } from "@/components/layout/page-header";
 import {
   Alert,
@@ -148,6 +150,14 @@ export function SharedScenarioView({ initialScenario }) {
             >
               <Pencil className="h-3.5 w-3.5" />
               <span>Rename / Edit Notes</span>
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => downloadWorkloadPdfReport(workload)}
+            >
+              <Download className="h-3.5 w-3.5" />
+              <span>Export PDF</span>
             </Button>
             <Link
               href="/compare"

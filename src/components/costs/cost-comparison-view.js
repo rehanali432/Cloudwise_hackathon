@@ -31,6 +31,7 @@ import {
   StateBlock,
 } from "@/components/ui";
 import { CostComparisonChart } from "./cost-comparison-chart";
+import { BonusAnalyticsPanel } from "./bonus-analytics-panel";
 
 export function CostComparisonView() {
   const { analyzedWorkload, draftWorkload } = useWorkload();
@@ -364,6 +365,9 @@ export function CostComparisonView() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Phase 11 Bonus Analytics */}
+      <BonusAnalyticsPanel workload={workload} />
     </div>
   );
 }

@@ -39,6 +39,7 @@ import {
   Textarea,
 } from "@/components/ui";
 import { TrafficCurveChart } from "./traffic-curve-chart";
+import { NaturalLanguageWorkloadAssistant } from "./nl-workload-assistant";
 
 function OptionCard({ selected, title, description, onClick }) {
   return (
@@ -204,6 +205,17 @@ export function WorkloadAnalyzer() {
                 results.
               </Alert>
             ) : null}
+
+            <NaturalLanguageWorkloadAssistant
+              onApplyWorkload={(parsedWorkload) => {
+                updateDraft(parsedWorkload);
+                setValidationState({
+                  errors: {},
+                  hourlyErrors: {},
+                  submitted: false,
+                });
+              }}
+            />
 
             {/* Workload Templates */}
             <Card>
