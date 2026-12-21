@@ -15,7 +15,7 @@ export function PageHeader({
   return (
     <div
       className={cn(
-        "flex flex-col gap-4 border-b border-slate-200 pb-6 sm:flex-row sm:items-end sm:justify-between",
+        "flex flex-col gap-4 border-b border-slate-200/90 pb-5 sm:flex-row sm:items-end sm:justify-between sm:pb-6",
         className
       )}
     >
@@ -23,7 +23,7 @@ export function PageHeader({
         {eyebrow || badge ? (
           <div className="flex flex-wrap items-center gap-2">
             {eyebrow ? (
-              <span className="text-xs font-semibold tracking-wider text-[#2563EB] uppercase">
+              <span className="text-[11px] font-semibold tracking-wider text-[#2563EB] uppercase">
                 {eyebrow}
               </span>
             ) : null}
@@ -34,7 +34,7 @@ export function PageHeader({
             ) : null}
           </div>
         ) : null}
-        <h1 className="text-2xl font-semibold tracking-tight text-[#111827] sm:text-[28px]">
+        <h1 className="text-2xl font-semibold tracking-tight text-[#111827] sm:text-[26px]">
           {title}
         </h1>
         {description ? (

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Menu, SlidersHorizontal, X } from "lucide-react";
+import { ChevronRight, Menu, SlidersHorizontal, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { WORKSPACE_NAV_GROUPS } from "@/lib/navigation";
 import { CloudWiseLogo } from "@/components/brand/cloudwise-logo";
@@ -37,14 +37,14 @@ function SidebarContent({ pathname, onNavigate }) {
 
       <nav
         aria-label="Workspace navigation"
-        className="flex-1 space-y-6 overflow-y-auto px-3 py-5"
+        className="flex-1 space-y-5 overflow-y-auto px-3 py-5"
       >
         {WORKSPACE_NAV_GROUPS.map((group) => (
           <div key={group.label}>
-            <p className="px-3 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
+            <p className="px-3 text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
               {group.label}
             </p>
-            <ul className="mt-2 space-y-1">
+            <ul className="mt-1.5 space-y-0.5">
               {group.items.map((item) => {
                 const isActive =
                   item.href === "/"
@@ -59,19 +59,25 @@ function SidebarContent({ pathname, onNavigate }) {
                       onClick={onNavigate}
                       aria-current={isActive ? "page" : undefined}
                       className={cn(
-                        "group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors duration-150",
+                        "group relative flex items-center gap-3 rounded-lg px-3 py-2 text-[13px] font-medium transition-colors duration-150",
                         isActive
-                          ? "bg-[#111A2E] text-white ring-1 ring-[#4F8CFF]/35"
-                          : "text-slate-300 hover:bg-[#111A2E]/70 hover:text-white"
+                          ? "bg-white/[0.08] text-white"
+                          : "text-slate-300 hover:bg-white/[0.05] hover:text-white"
                       )}
                     >
+                      {isActive ? (
+                        <span
+                          aria-hidden="true"
+                          className="absolute top-1.5 bottom-1.5 left-0 w-0.5 rounded-r bg-[#4F8CFF]"
+                        />
+                      ) : null}
                       <NavIcon
                         name={item.icon}
                         className={cn(
                           "h-4 w-4 shrink-0 transition-colors",
                           isActive
                             ? "text-[#22D3EE]"
-                            : "text-slate-400 group-hover:text-[#4F8CFF]"
+                            : "text-slate-400 group-hover:text-slate-200"
                         )}
                       />
                       <span className="truncate">{item.title}</span>
@@ -84,13 +90,21 @@ function SidebarContent({ pathname, onNavigate }) {
         ))}
       </nav>
 
-      <div className="shrink-0 border-t border-white/10 p-4">
-        <div className="rounded-xl border border-white/10 bg-[#111A2E] p-3.5">
-          <p className="text-xs font-medium text-white">ABES Cloud 2026</p>
-          <p className="mt-0.5 text-[11px] leading-relaxed text-slate-400">
-            Official rate-card modeling &amp; 24h elasticity simulation.
-          </p>
-        </div>
+      <div className="shrink-0 border-t border-white/10 px-4 py-3.5">
+        <Link
+          href="/architecture"
+          onClick={onNavigate}
+          className="flex items-center justify-between rounded-lg px-2 py-1.5 text-xs text-slate-300 transition-colors hover:bg-white/[0.05] hover:text-white"
+        >
+          <span className="flex items-center gap-2">
+            <span
+              className="h-1.5 w-1.5 rounded-full bg-[#22D3EE]"
+              aria-hidden="true"
+            />
+            <span className="font-medium">ABES Cloud 2026</span>
+          </span>
+          <span className="font-mono text-[11px] text-slate-400">PS-2</span>
+        </Link>
       </div>
     </div>
   );
@@ -107,13 +121,19 @@ export function AppShell({ children }) {
 
   useEffect(() => {
     if (!mobileOpen) return undefined;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
     function handleKeyDown(event) {
       if (event.key === "Escape") {
         setMobileOpen(false);
       }
     }
     window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
   }, [mobileOpen]);
 
   return (
@@ -156,35 +176,39 @@ export function AppShell({ children }) {
 
       {/* Main content column */}
       <div className="flex min-w-0 flex-1 flex-col lg:pl-64">
-        <header className="sticky top-0 z-20 flex h-15 items-center justify-between gap-4 border-b border-slate-200 bg-white/95 px-4 backdrop-blur-xs sm:px-6 lg:px-8">
+        <header className="sticky top-0 z-20 flex h-15 items-center justify-between gap-4 border-b border-slate-200/90 bg-white/95 px-4 backdrop-blur-xs sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
               aria-label="Open navigation menu"
               aria-expanded={mobileOpen}
               onClick={() => setMobileOpen(true)}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-[#111827] hover:bg-slate-50 lg:hidden cursor-pointer"
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-[#111827] hover:bg-slate-50 lg:hidden cursor-pointer"
             >
               <Menu className="h-4.5 w-4.5" />
             </button>
-            <div className="flex items-center gap-2 text-sm">
+            <div className="flex min-w-0 items-center gap-1.5 text-sm">
               <span className="hidden font-medium text-[#64748B] sm:inline">
                 CloudWise
               </span>
-              <span className="hidden text-slate-300 sm:inline">/</span>
-              <span className="truncate font-semibold text-[#111827]">
+              <ChevronRight
+                aria-hidden="true"
+                className="hidden h-3.5 w-3.5 shrink-0 text-slate-400 sm:inline"
+              />
+              <span className="truncate font-semibold tracking-tight text-[#111827]">
                 {activeItem?.title ?? "Workspace"}
               </span>
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex shrink-0 items-center gap-2.5">
             <Link
               href="/analyzer"
               className={buttonVariants({ variant: "primary", size: "sm" })}
             >
               <SlidersHorizontal className="h-3.5 w-3.5" />
-              <span>Analyze Workload</span>
+              <span className="hidden sm:inline">Analyze Workload</span>
+              <span className="sm:hidden">Analyze</span>
             </Link>
           </div>
         </header>

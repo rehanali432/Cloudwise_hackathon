@@ -36,22 +36,40 @@
   --color-ink-muted: var(--cw-text-secondary);
 }
 
-html {
-  scroll-behavior: smooth;
-}
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
 
-body {
-  background-color: var(--cw-canvas);
-  color: var(--cw-text-primary);
-  text-rendering: optimizeLegibility;
+  body {
+    background-color: var(--cw-canvas);
+    color: var(--cw-text-primary);
+    font-family: var(--font-geist-sans), system-ui, -apple-system, sans-serif;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Base focus treatment placed inside @layer base so component focus utilities compose cleanly */
+  :focus-visible {
+    outline: 2px solid var(--cw-blue-electric);
+    outline-offset: 2px;
+  }
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
 
-/* Consistent accessible focus outline across interactive controls */
-:focus-visible {
-  outline: 2px solid var(--cw-blue-electric);
-  outline-offset: 2px;
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
