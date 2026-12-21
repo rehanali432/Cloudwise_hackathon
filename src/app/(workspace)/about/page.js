@@ -15,7 +15,6 @@ export default function AboutPage() {
         configured: status.configured,
         hasUrl: status.hasUrl,
         hasServiceKey: status.hasServiceKey,
-        hasAnonKey: status.hasAnonKey,
       }}
     />
   );

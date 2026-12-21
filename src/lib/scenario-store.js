@@ -45,6 +45,14 @@ function mapDatabaseError(error, fallbackMessage) {
     );
   }
 
+  if (code === "42501") {
+    return new ScenarioStoreError(
+      "DATABASE_PERMISSION_ERROR",
+      503,
+      "Database permission denied. Verify SUPABASE_SERVICE_ROLE_KEY is configured server-side."
+    );
+  }
+
   return new ScenarioStoreError("DATABASE_ERROR", 502, rawMessage);
 }
 

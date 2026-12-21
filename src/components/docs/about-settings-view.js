@@ -117,18 +117,10 @@ export function AboutSettingsView({ dbStatus }) {
               </div>
               <div className="flex items-center justify-between px-3.5 py-2.5">
                 <span className="font-mono text-[#475569]">
-                  SUPABASE_SERVICE_ROLE_KEY / ANON_KEY
+                  SUPABASE_SERVICE_ROLE_KEY (server-only)
                 </span>
-                <Badge
-                  variant={
-                    dbStatus.hasServiceKey || dbStatus.hasAnonKey
-                      ? "success"
-                      : "outline"
-                  }
-                >
-                  {dbStatus.hasServiceKey || dbStatus.hasAnonKey
-                    ? "Set"
-                    : "Unset"}
+                <Badge variant={dbStatus.hasServiceKey ? "success" : "outline"}>
+                  {dbStatus.hasServiceKey ? "Set" : "Unset"}
                 </Badge>
               </div>
             </div>

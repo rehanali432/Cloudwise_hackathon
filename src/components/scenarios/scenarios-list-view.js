@@ -204,10 +204,10 @@ export function ScenariosListView() {
           />
           {errorInfo.code === "SUPABASE_NOT_CONFIGURED" ? (
             <Alert variant="info" title="Setup Checklist">
-              Configure <code>NEXT_PUBLIC_SUPABASE_URL</code> and{" "}
-              <code>SUPABASE_SERVICE_ROLE_KEY</code> (or{" "}
-              <code>NEXT_PUBLIC_SUPABASE_ANON_KEY</code>) in your environment and
-              run <code>supabase/schema.sql</code> in the Supabase SQL Editor.
+              Configure <code>NEXT_PUBLIC_SUPABASE_URL</code> (or{" "}
+              <code>SUPABASE_URL</code>) and server-only{" "}
+              <code>SUPABASE_SERVICE_ROLE_KEY</code> in your environment and run{" "}
+              <code>supabase/schema.sql</code> in the Supabase SQL Editor.
             </Alert>
           ) : null}
         </div>

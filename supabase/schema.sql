@@ -1,11 +1,13 @@
--- CloudWise PostgreSQL Schema for Supabase
--- Run this script once in the Supabase SQL Editor before enabling persistence.
+-- CloudWise Hardened PostgreSQL Schema for Supabase
+-- Preserves existing tables/data, contains zero DROP statements, keeps RLS enabled,
+-- and restricts table access strictly to server-side service_role operations.
 
 create extension if not exists pgcrypto;
 
 create or replace function public.set_updated_at()
 returns trigger
 language plpgsql
+set search_path = ''
 as $$
 begin
   new.updated_at = now();
@@ -48,23 +50,53 @@ create table if not exists public.scenario_analyses (
 create index if not exists idx_scenarios_updated_at
   on public.scenarios (updated_at desc);
 
-drop trigger if exists trg_scenarios_updated_at on public.scenarios;
-create trigger trg_scenarios_updated_at
+create or replace trigger trg_scenarios_updated_at
   before update on public.scenarios
   for each row execute function public.set_updated_at();
 
-drop trigger if exists trg_scenario_analyses_updated_at on public.scenario_analyses;
-create trigger trg_scenario_analyses_updated_at
+create or replace trigger trg_scenario_analyses_updated_at
   before update on public.scenario_analyses
   for each row execute function public.set_updated_at();
 
--- Enable RLS; Next.js server routes authenticate via SUPABASE_SERVICE_ROLE_KEY.
--- For direct anon-key hackathon testing, uncomment the policies below in Supabase.
+-- Keep Row-Level Security enabled on all public tables
 alter table public.scenarios enable row level security;
 alter table public.scenario_analyses enable row level security;
 
--- Optional open policies if running solely with NEXT_PUBLIC_SUPABASE_ANON_KEY:
--- create policy "Allow public read scenarios" on public.scenarios for select using (true);
--- create policy "Allow public write scenarios" on public.scenarios for all using (true) with check (true);
--- create policy "Allow public read analyses" on public.scenario_analyses for select using (true);
--- create policy "Allow public write analyses" on public.scenario_analyses for all using (true) with check (true);
+-- Revoke all client-role privileges (anon and authenticated).
+-- All reads, saves, updates, deletes, and share-page lookups execute server-side
+-- in Next.js using SUPABASE_SERVICE_ROLE_KEY (service_role bypasses RLS).
+revoke all on table public.scenarios from anon, authenticated;
+revoke all on table public.scenario_analyses from anon, authenticated;
+
+-- Idempotent explicit deny-all RLS policies for client roles (no DROP POLICY statements)
+do $$
+begin
+  if not exists (
+    select 1 from pg_policies
+    where schemaname = 'public'
+      and tablename = 'scenarios'
+      and policyname = 'scenarios_deny_client_roles'
+  ) then
+    create policy "scenarios_deny_client_roles"
+      on public.scenarios
+      for all
+      to anon, authenticated
+      using (false)
+      with check (false);
+  end if;
+
+  if not exists (
+    select 1 from pg_policies
+    where schemaname = 'public'
+      and tablename = 'scenario_analyses'
+      and policyname = 'scenario_analyses_deny_client_roles'
+  ) then
+    create policy "scenario_analyses_deny_client_roles"
+      on public.scenario_analyses
+      for all
+      to anon, authenticated
+      using (false)
+      with check (false);
+  end if;
+end;
+$$;
