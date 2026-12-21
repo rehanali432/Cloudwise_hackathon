@@ -4,7 +4,7 @@
 
 CloudWise is a cloud service-model and deployment-model recommendation platform with monthly cost estimation and 24-hour elasticity simulation.
 
-> **Current Status:** Phase 5 (P5) — Recommendation Engine complete.
+> **Current Status:** Phase 6 (P6) — Cost Estimation Engine complete.
 
 ---
 
