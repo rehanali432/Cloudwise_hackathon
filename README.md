@@ -165,7 +165,7 @@ See [`.env.example`](./.env.example) (variable names only):
 Returns live service status, student roll number, problem number `2`, and active Git commit hash.
 
 ```bash
-curl https://<your-deployment-domain>/health
+curl https://cloudwise-hackathon-gold.vercel.app/health
 ```
 
 ```json
@@ -175,7 +175,7 @@ curl https://<your-deployment-domain>/health
   "rollNumber": "2500320100907",
   "problemNumber": 2,
   "commitHash": "<git-commit-sha>",
-  "timestamp": "2026-12-21T16:55:00.000Z"
+  "timestamp": "2026-12-21T17:35:00.000Z"
 }
 ```
 
@@ -184,7 +184,7 @@ curl https://<your-deployment-domain>/health
 Accepts workload JSON and returns recommendations, itemized costs, assumptions, and elasticity simulation metrics.
 
 ```bash
-curl -X POST https://<your-deployment-domain>/api/estimate \
+curl -X POST https://cloudwise-hackathon-gold.vercel.app/api/estimate \
   -H "Content-Type: application/json" \
   -d '{
     "name": "College ERP Portal",
@@ -220,8 +220,8 @@ Invalid inputs return `400 Bad Request` with `fieldErrors` and `hourlyErrors`.
 ## 15. Important Links
 
 - **GitHub Repository:** https://github.com/rehanali432/Cloudwise_hackathon
-- **Deployed Frontend URL:** *Pending Vercel deployment (see [`docs/submission-checklist.md`](./docs/submission-checklist.md))*
-- **Live Health Endpoint:** *Pending Vercel deployment (`/health`)*
+- **Deployed Frontend URL:** https://cloudwise-hackathon-gold.vercel.app
+- **Live Health Endpoint:** https://cloudwise-hackathon-gold.vercel.app/health
 - **Demo Video Outline:** [`docs/demo-video-outline.md`](./docs/demo-video-outline.md)
 
 ---
