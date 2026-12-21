@@ -5,6 +5,7 @@ import {
   BookOpenCheck,
   Clock,
   Compass,
+  ExternalLink,
   FolderKanban,
   GitCompareArrows,
   IndianRupee,
@@ -12,6 +13,7 @@ import {
   Network,
   SlidersHorizontal,
 } from "lucide-react";
+import { formatInr } from "@/lib/cost-engine";
 import {
   ANCILLARY_RATES,
   IAAS_INSTANCES,
@@ -22,6 +24,7 @@ import {
 } from "@/lib/rate-card";
 import { PageHeader } from "@/components/layout/page-header";
 import {
+  Alert,
   Badge,
   buttonVariants,
   Card,
@@ -72,7 +75,12 @@ const QUICK_LAUNCH_MODULES = [
   },
 ];
 
-export function DashboardView({ savedScenarioCount = 0 }) {
+export function DashboardView({
+  scenarios = [],
+  dbConfigured = false,
+  dbError = null,
+}) {
+  const savedScenarioCount = scenarios.length;
   const onPremMonthly =
     ON_PREMISE_PRICING.initialCapexInr / ON_PREMISE_PRICING.amortizationMonths +
     ON_PREMISE_PRICING.monthlyUpkeepInr;
@@ -112,11 +120,33 @@ export function DashboardView({ savedScenarioCount = 0 }) {
             value={String(savedScenarioCount)}
             icon={FolderKanban}
             badge={
-              <Badge variant={savedScenarioCount > 0 ? "success" : "outline"}>
-                {savedScenarioCount > 0 ? "Active" : "Empty"}
+              <Badge
+                variant={
+                  dbError
+                    ? "warning"
+                    : savedScenarioCount > 0
+                      ? "success"
+                      : "outline"
+                }
+              >
+                {dbError
+                  ? "Offline"
+                  : !dbConfigured
+                    ? "DB Pending"
+                    : savedScenarioCount > 0
+                      ? "Synced"
+                      : "Empty"}
               </Badge>
             }
-            detail="No scenarios stored in PostgreSQL yet."
+            detail={
+              dbError
+                ? "Could not query Supabase right now."
+                : !dbConfigured
+                  ? "Configure Supabase env variables to persist scenarios."
+                  : savedScenarioCount > 0
+                    ? "Stored persistently in Supabase PostgreSQL."
+                    : "Save your first scenario from the Workload Analyzer."
+            }
           />
           <MetricTile
             label="Cost Models"
@@ -143,7 +173,7 @@ export function DashboardView({ savedScenarioCount = 0 }) {
         </div>
       </section>
 
-      {/* Main Grid: Empty Scenario Repository + Quick Launch */}
+      {/* Main Grid: Scenario Repository + Quick Launch */}
       <div className="grid gap-6 lg:grid-cols-12">
         <div className="space-y-6 lg:col-span-7">
           <Card>
@@ -152,7 +182,7 @@ export function DashboardView({ savedScenarioCount = 0 }) {
                 <div>
                   <CardTitle>Recent Workload Scenarios</CardTitle>
                   <CardDescription>
-                    Saved evaluations appear here once stored in the scenario repository.
+                    Saved evaluations persisted in Supabase PostgreSQL.
                   </CardDescription>
                 </div>
                 <Link
@@ -163,30 +193,65 @@ export function DashboardView({ savedScenarioCount = 0 }) {
                 </Link>
               </div>
             </CardHeader>
-            <CardContent>
-              <StateBlock
-                variant="empty"
-                icon={FolderKanban}
-                title="No Saved Scenarios Found"
-                description="Start by modeling a workload in the Analyzer or inspecting our transparent recommendation rules. Saved scenarios will populate here when persistence is enabled."
-                actions={
-                  <>
-                    <Link
-                      href="/analyzer"
-                      className={buttonVariants({ variant: "primary", size: "sm" })}
+            <CardContent className="space-y-3">
+              {dbError ? (
+                <Alert variant="warning" title="Database connection unavailable">
+                  {dbError}
+                </Alert>
+              ) : null}
+
+              {scenarios.length === 0 ? (
+                <StateBlock
+                  variant="empty"
+                  icon={FolderKanban}
+                  title="No Saved Scenarios Found"
+                  description="Start by modeling a workload in the Analyzer. When Supabase is connected, saved scenarios appear here with share links."
+                  actions={
+                    <>
+                      <Link
+                        href="/analyzer"
+                        className={buttonVariants({ variant: "primary", size: "sm" })}
+                      >
+                        <span>Start Workload Analysis</span>
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      </Link>
+                      <Link
+                        href="/how-we-decide"
+                        className={buttonVariants({ variant: "outline", size: "sm" })}
+                      >
+                        How We Decide
+                      </Link>
+                    </>
+                  }
+                />
+              ) : (
+                <div className="divide-y divide-slate-100 rounded-xl border border-slate-200/80">
+                  {scenarios.slice(0, 5).map((item) => (
+                    <div
+                      key={item.id}
+                      className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
                     >
-                      <span>Start Workload Analysis</span>
-                      <ArrowRight className="h-3.5 w-3.5" />
-                    </Link>
-                    <Link
-                      href="/how-we-decide"
-                      className={buttonVariants({ variant: "outline", size: "sm" })}
-                    >
-                      How We Decide
-                    </Link>
-                  </>
-                }
-              />
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold text-[#111827]">
+                          {item.workload.name}
+                        </p>
+                        <p className="mt-0.5 text-xs text-[#64748B]">
+                          {item.summary.recommendedServiceModel} ·{" "}
+                          {item.summary.recommendedDeploymentModel} · Cheapest{" "}
+                          {formatInr(item.summary.cheapestMonthlyCostInr)}/mo
+                        </p>
+                      </div>
+                      <Link
+                        href={`/scenario/${item.id}`}
+                        className={buttonVariants({ variant: "outline", size: "sm" })}
+                      >
+                        <ExternalLink className="h-3.5 w-3.5" />
+                        <span>Open</span>
+                      </Link>
+                    </div>
+                  ))}
+                </div>
+              )}
             </CardContent>
           </Card>
 

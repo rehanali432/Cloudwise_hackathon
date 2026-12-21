@@ -21,6 +21,7 @@ import {
   WORKLOAD_TEMPLATES,
 } from "@/lib/workload";
 import { useWorkload } from "@/components/providers/workload-provider";
+import { SaveScenarioButton } from "@/components/scenarios/save-scenario-button";
 import { PageHeader } from "@/components/layout/page-header";
 import {
   Alert,
@@ -629,6 +630,10 @@ export function WorkloadAnalyzer() {
                   <Sparkles className="h-4 w-4" />
                   <span>Analyze &amp; Prepare Results</span>
                 </Button>
+
+                <div className="border-t border-white/10 pt-3">
+                  <SaveScenarioButton workload={form} />
+                </div>
               </CardContent>
             </Card>
 
