@@ -1,6 +1,6 @@
 -- CloudWise Hardened PostgreSQL Schema for Supabase
--- Preserves existing tables/data, contains zero DROP statements, keeps RLS enabled,
--- and restricts table access strictly to server-side service_role operations.
+-- Preserves existing tables and row data, avoids destructive DDL/DML,
+-- keeps RLS enabled, and locks table access strictly to server-side service_role.
 
 create extension if not exists pgcrypto;
 
@@ -58,17 +58,17 @@ create or replace trigger trg_scenario_analyses_updated_at
   before update on public.scenario_analyses
   for each row execute function public.set_updated_at();
 
--- Keep Row-Level Security enabled on all public tables
+-- Keep Row-Level Security enabled on all exposed public tables
 alter table public.scenarios enable row level security;
 alter table public.scenario_analyses enable row level security;
 
--- Revoke all client-role privileges (anon and authenticated).
--- All reads, saves, updates, deletes, and share-page lookups execute server-side
+-- Revoke all table privileges from client-facing roles (anon and authenticated).
+-- All reads, saves, updates, deletes, and share-page lookups run server-side
 -- in Next.js using SUPABASE_SERVICE_ROLE_KEY (service_role bypasses RLS).
 revoke all on table public.scenarios from anon, authenticated;
 revoke all on table public.scenario_analyses from anon, authenticated;
 
--- Idempotent explicit deny-all RLS policies for client roles (no DROP POLICY statements)
+-- Idempotent restrictive deny-all RLS policies for client roles (no DROP statements)
 do $$
 begin
   if not exists (
@@ -79,6 +79,7 @@ begin
   ) then
     create policy "scenarios_deny_client_roles"
       on public.scenarios
+      as restrictive
       for all
       to anon, authenticated
       using (false)
@@ -93,6 +94,7 @@ begin
   ) then
     create policy "scenario_analyses_deny_client_roles"
       on public.scenario_analyses
+      as restrictive
       for all
       to anon, authenticated
       using (false)

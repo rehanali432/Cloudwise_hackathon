@@ -64,7 +64,7 @@ CloudWise separates UI presentation, deterministic decision/cost/elasticity engi
 3. **Serverless API Layer (`src/app/api/`, `src/app/health/`):**
    - Stateless Next.js App Router Route Handlers compatible with Vercel Serverless Functions.
 4. **Database Layer (`supabase/schema.sql`):**
-   - `public.scenarios` and `public.scenario_analyses` tables with foreign-key `ON DELETE CASCADE`, `updated_at` triggers, and indexed chronological listing.
+   - `public.scenarios` and `public.scenario_analyses` tables with foreign-key `ON DELETE CASCADE`, `updated_at` triggers, indexed chronological sorting, and restrictive server-only RLS policies.
 
 ---
 
@@ -72,7 +72,7 @@ CloudWise separates UI presentation, deterministic decision/cost/elasticity engi
 
 - **SaaS (Source Control & Collaboration):** GitHub for source control and phase-gated commits.
 - **PaaS / Serverless Hosting (Application Platform):** Vercel Hobby tier for Next.js frontend hosting, SSR dynamic routes, and serverless API routes.
-- **DBaaS / Managed Database:** Supabase Free Tier PostgreSQL accessed over stateless HTTPS REST (`@supabase/supabase-js`).
+- **DBaaS / Managed Database:** Supabase Free Tier PostgreSQL accessed strictly server-side over HTTPS (`@supabase/supabase-js`).
 
 ---
 
@@ -150,9 +150,8 @@ To support 800 concurrent users smoothly:
 
 See [`.env.example`](./.env.example) (variable names only):
 
-- `NEXT_PUBLIC_SUPABASE_URL` — Supabase project HTTPS URL
-- `NEXT_PUBLIC_SUPABASE_ANON_KEY` — Supabase project public anon key
-- `SUPABASE_SERVICE_ROLE_KEY` — Server-only Supabase service role key used in API routes
+- `NEXT_PUBLIC_SUPABASE_URL` (or server-only `SUPABASE_URL`) — Supabase project HTTPS URL
+- `SUPABASE_SERVICE_ROLE_KEY` — Strictly server-only Supabase service-role key used exclusively inside Next.js API routes and server components (never expose with `NEXT_PUBLIC_`)
 - `CLOUDWISE_ROLL_NUMBER` — Student roll number returned by `GET /health` (defaults to `2500320100907`)
 - `NEXT_PUBLIC_APP_URL` — Deployed base URL (optional)
 

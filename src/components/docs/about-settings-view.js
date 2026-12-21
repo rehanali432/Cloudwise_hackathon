@@ -109,7 +109,7 @@ export function AboutSettingsView({ dbStatus }) {
             <div className="divide-y divide-slate-100 rounded-lg border border-slate-200/80 text-xs">
               <div className="flex items-center justify-between px-3.5 py-2.5">
                 <span className="font-mono text-[#475569]">
-                  NEXT_PUBLIC_SUPABASE_URL
+                  SUPABASE_URL / NEXT_PUBLIC_SUPABASE_URL
                 </span>
                 <Badge variant={dbStatus.hasUrl ? "success" : "outline"}>
                   {dbStatus.hasUrl ? "Set" : "Unset"}
