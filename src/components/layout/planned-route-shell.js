@@ -29,11 +29,11 @@ export function PlannedRouteShell({
         badge={`Scheduled · ${phaseLabel}`}
         actions={
           <Link
-            href="/"
+            href="/dashboard"
             className={buttonVariants({ variant: "outline", size: "sm" })}
           >
             <ArrowLeft className="h-3.5 w-3.5" />
-            <span>Design System</span>
+            <span>Back to Dashboard</span>
           </Link>
         }
       />

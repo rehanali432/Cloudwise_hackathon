@@ -1,10 +1,10 @@
 import { PublicShell } from "@/components/layout/public-shell";
-import { DesignSystemShowcase } from "@/components/brand/design-system-showcase";
+import { LandingPage } from "@/components/landing/landing-page";
 
 export default function Home() {
   return (
     <PublicShell>
-      <DesignSystemShowcase />
+      <LandingPage />
     </PublicShell>
   );
 }
