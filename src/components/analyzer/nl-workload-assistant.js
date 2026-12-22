@@ -38,7 +38,10 @@ export function NaturalLanguageWorkloadAssistant({ onApplyWorkload }) {
       );
       onApplyWorkload(parsed.workload);
     } catch (error) {
-      setErrorMsg(error?.message || "Could not parse workload description.");
+      setErrorMsg(
+        error?.message ||
+          "Could not parse workload description. Include user count, storage GB, or select one of the example briefs above."
+      );
     }
   }
 

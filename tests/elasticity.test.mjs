@@ -1,7 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { simulateElasticity } from "../src/lib/elasticity-simulator.js";
+import {
+  simulateElasticity,
+  SLA_BREACH_EXPLANATION,
+} from "../src/lib/elasticity-simulator.js";
 import { getDefaultWorkload } from "../src/lib/workload.js";
 
 test("models 1-hour scale-up delay and SLA breach hours accurately", () => {
@@ -42,6 +45,8 @@ test("models 1-hour scale-up delay and SLA breach hours accurately", () => {
   assert.equal(sim.metrics.slaBreachHours, 1);
   assert.equal(sim.metrics.fixedInstances, 2);
   assert.equal(sim.metrics.dailySavingsInr > 0, true);
+  assert.match(SLA_BREACH_EXPLANATION, /fewer than required at 70% target utilisation/i);
+  assert.equal(sim.slaBreachExplanation, SLA_BREACH_EXPLANATION);
 });
 
 test("enforces minimum 1 instance at zero traffic with zero SLA breaches", () => {

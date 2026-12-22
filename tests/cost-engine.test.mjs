@@ -86,3 +86,57 @@ test("just-above-capacity PaaS workload (106 req/s) scales to 2 instances", () =
   assert.equal(paas.instances, 2);
   assert.equal(paas.computeCostInr, 2 * 6 * 720);
 });
+
+test("on-premise scales server count using max(1, ceil(peak / (400 * targetUtilization)))", () => {
+  const atBoundary = {
+    ...getDefaultWorkload(),
+    hourlyTraffic: Array.from({ length: 24 }, () => 280),
+  };
+  const oneSrv = calculateMonthlyCosts(atBoundary);
+  const onPremOne = oneSrv.options.find((o) => o.id === "on-premise");
+  assert.equal(oneSrv.sizing.onPremServers, 1);
+  assert.equal(onPremOne.instances, 1);
+  assert.equal(onPremOne.totalMonthlyCostInr, 9666.67);
+
+  const aboveBoundary = {
+    ...getDefaultWorkload(),
+    hourlyTraffic: Array.from({ length: 24 }, () => 281),
+  };
+  const twoSrv = calculateMonthlyCosts(aboveBoundary);
+  const onPremTwo = twoSrv.options.find((o) => o.id === "on-premise");
+  assert.equal(twoSrv.sizing.onPremServers, 2);
+  assert.equal(onPremTwo.instances, 2);
+  assert.equal(onPremTwo.totalMonthlyCostInr, 19333.33);
+});
+
+test("labels public-cloud options as reference only when data must stay on campus", () => {
+  const campusWorkload = {
+    ...getDefaultWorkload(),
+    dataResidency: "on-campus",
+    institutionScope: "single",
+  };
+  const campusCosts = calculateMonthlyCosts(campusWorkload);
+  assert.equal(campusCosts.isCampusRestricted, true);
+  assert.equal(campusCosts.recommendedOption.id, "on-premise");
+  assert.equal(
+    campusCosts.options
+      .filter((o) => o.isPublicCloud)
+      .every((o) => o.isReferenceOnly === true),
+    true
+  );
+  assert.equal(
+    campusCosts.options.find((o) => o.id === "on-premise").isReferenceOnly,
+    false
+  );
+
+  const publicWorkload = {
+    ...campusWorkload,
+    dataResidency: "no-restriction",
+  };
+  const publicCosts = calculateMonthlyCosts(publicWorkload);
+  assert.equal(publicCosts.isCampusRestricted, false);
+  assert.equal(
+    publicCosts.options.every((o) => o.isReferenceOnly === false),
+    true
+  );
+});

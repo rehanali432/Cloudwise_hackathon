@@ -58,7 +58,7 @@ export function getSupabaseServerClient() {
     throw new ScenarioStoreError(
       "SUPABASE_NOT_CONFIGURED",
       503,
-      "Supabase PostgreSQL is not configured on the server. Set SUPABASE_URL (or NEXT_PUBLIC_SUPABASE_URL) and SUPABASE_SERVICE_ROLE_KEY as server-side environment variables."
+      "Supabase PostgreSQL is not configured on the server. Set SUPABASE_URL (or NEXT_PUBLIC_SUPABASE_URL) and SUPABASE_SERVICE_ROLE_KEY in .env.local or Vercel Environment Variables and restart/redeploy."
     );
   }
 

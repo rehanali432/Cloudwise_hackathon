@@ -8,6 +8,7 @@ import {
   Server,
   ShieldCheck,
 } from "lucide-react";
+import { SYSTEM_PARAMETERS } from "@/lib/rate-card";
 import { PageHeader } from "@/components/layout/page-header";
 import {
   Badge,
@@ -31,7 +32,7 @@ const ARCHITECTURE_LAYERS = [
     layer: "2. Business-Logic Modules",
     tech: "Pure JavaScript ES Modules (src/lib/*)",
     responsibility:
-      "Deterministic validation (workload.js), explainable decision rules (recommendation-engine.js), 720-hour rate-card engine (cost-engine.js), 1h-delay simulator (elasticity-simulator.js), and bonus calculators.",
+      `Deterministic validation (workload.js), explainable decision rules (recommendation-engine.js), ${SYSTEM_PARAMETERS.hoursPerMonth}-hour rate-card engine (cost-engine.js), ${SYSTEM_PARAMETERS.scaleUpDelayHours}h-delay simulator (elasticity-simulator.js), and bonus calculators.`,
     Icon: Cpu,
   },
   {
@@ -134,7 +135,7 @@ export function ArchitectureView() {
       <Card tone="navy">
         <CardHeader>
           <div className="flex items-center gap-2">
-            <Globe2 className="h-4.5 w-4.5 text-[#22D3EE]" />
+            <Globe2 className="h-4.5 w-4.5 text-[#4F8CFF]" />
             <CardTitle className="text-white">
               Zero-Cost Deployment Topology
             </CardTitle>

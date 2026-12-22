@@ -16,12 +16,12 @@ export function MetricTile({
   const isDark = tone === "navy" || tone === "navyElevated";
 
   return (
-    <Card tone={tone} className={cn("p-5", className)}>
+    <Card tone={tone} className={cn("p-4 sm:p-5", className)}>
       <div className="flex items-start justify-between gap-3">
         <span
           className={cn(
-            "text-xs font-medium tracking-wide uppercase",
-            isDark ? "text-slate-400" : "text-[#64748B]"
+            "text-xs font-medium",
+            isDark ? "text-slate-300" : "text-[#64748B]"
           )}
         >
           {label}
@@ -31,7 +31,7 @@ export function MetricTile({
             className={cn(
               "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg",
               isDark
-                ? "bg-[#111A2E] text-[#22D3EE] ring-1 ring-slate-700"
+                ? "bg-[#111A2E] text-[#4F8CFF] ring-1 ring-slate-700"
                 : "bg-blue-50 text-[#2563EB]"
             )}
           >
@@ -40,10 +40,10 @@ export function MetricTile({
         ) : null}
       </div>
 
-      <div className="mt-3 flex items-baseline justify-between gap-2">
+      <div className="mt-2.5 flex flex-wrap items-baseline justify-between gap-2">
         <p
           className={cn(
-            "tabular-nums text-2xl font-semibold tracking-tight",
+            "tabular-nums text-xl font-semibold tracking-tight sm:text-2xl",
             isDark ? "text-white" : "text-[#111827]"
           )}
         >

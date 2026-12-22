@@ -17,7 +17,10 @@ import {
   Trash2,
 } from "lucide-react";
 import { formatInr } from "@/lib/cost-engine";
+import { SLA_BREACH_EXPLANATION } from "@/lib/elasticity-simulator";
+import { SYSTEM_PARAMETERS } from "@/lib/rate-card";
 import { downloadWorkloadPdfReport } from "@/lib/pdf-report";
+import { formatIndianNumber } from "@/lib/utils";
 import { PageHeader } from "@/components/layout/page-header";
 import {
   Alert,
@@ -44,6 +47,7 @@ export function SharedScenarioView({ initialScenario }) {
   const [isEditingMeta, setIsEditingMeta] = useState(false);
   const [editName, setEditName] = useState(initialScenario.workload.name);
   const [editNotes, setEditNotes] = useState(initialScenario.workload.notes);
+  const [adminKey, setAdminKey] = useState("");
   const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -73,7 +77,10 @@ export function SharedScenarioView({ initialScenario }) {
     try {
       const response = await fetch(`/api/scenarios/${scenario.id}`, {
         method: "PATCH",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "x-admin-key": adminKey.trim(),
+        },
         body: JSON.stringify({
           ...workload,
           name: editName,
@@ -82,14 +89,20 @@ export function SharedScenarioView({ initialScenario }) {
       });
       const payload = await response.json();
       if (!response.ok) {
-        setActionError(payload?.error || "Failed to update scenario.");
+        setActionError(
+          payload?.error ||
+            "Failed to update scenario. Verify your admin key matches CLOUDWISE_ADMIN_API_KEY and try again."
+        );
         return;
       }
       setScenario(payload.scenario);
       setIsEditingMeta(false);
+      setAdminKey("");
       setActionSuccess("Scenario metadata updated in Supabase.");
     } catch {
-      setActionError("Network error while updating scenario.");
+      setActionError(
+        "Network error while updating scenario. Check your connection and retry."
+      );
     } finally {
       setSaving(false);
     }
@@ -101,16 +114,24 @@ export function SharedScenarioView({ initialScenario }) {
     try {
       const response = await fetch(`/api/scenarios/${scenario.id}`, {
         method: "DELETE",
+        headers: {
+          "x-admin-key": adminKey.trim(),
+        },
       });
       const payload = await response.json();
       if (!response.ok) {
-        setActionError(payload?.error || "Failed to delete scenario.");
+        setActionError(
+          payload?.error ||
+            "Failed to delete scenario. Verify your admin key matches CLOUDWISE_ADMIN_API_KEY and try again."
+        );
         setDeleting(false);
         return;
       }
       router.push("/scenarios");
     } catch {
-      setActionError("Network error while deleting scenario.");
+      setActionError(
+        "Network error while deleting scenario. Check your connection and retry."
+      );
       setDeleting(false);
     }
   }
@@ -120,7 +141,7 @@ export function SharedScenarioView({ initialScenario }) {
       <PageHeader
         eyebrow="Shared Scenario"
         title={workload.name}
-        description={`${workload.users.toLocaleString("en-IN")} users · ${trafficSummary.peakRps} req/s peak · ${workload.storageGb} GB storage · ${workload.dataTransferOutGb} GB transfer out`}
+        description={`${formatIndianNumber(workload.users)} users · ${formatIndianNumber(trafficSummary.peakRps)} req/s peak · ${formatIndianNumber(workload.storageGb)} GB storage · ${formatIndianNumber(workload.dataTransferOutGb)} GB transfer out`}
         badge={`ID · ${scenario.id.slice(0, 8)}`}
         actions={
           <>
@@ -198,6 +219,20 @@ export function SharedScenarioView({ initialScenario }) {
                   onChange={(e) => setEditNotes(e.target.value)}
                 />
               </FieldGroup>
+              <FieldGroup
+                id="edit-admin-key"
+                label="Admin Key"
+                required
+                hint="Required by server CLOUDWISE_ADMIN_API_KEY for editing or deleting this saved scenario."
+              >
+                <Input
+                  id="edit-admin-key"
+                  type="password"
+                  value={adminKey}
+                  onChange={(e) => setAdminKey(e.target.value)}
+                  placeholder="Enter server admin key"
+                />
+              </FieldGroup>
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   {confirmDelete ? (
@@ -259,33 +294,43 @@ export function SharedScenarioView({ initialScenario }) {
           label="Service Model"
           value={summary.recommendedServiceModel}
           icon={Layers}
-          badge={<Badge variant="cyanDark">{recommendations.serviceModel.ruleId}</Badge>}
           detail={recommendations.serviceModel.reasons[0]}
         />
         <MetricTile
           label="Deployment Model"
           value={summary.recommendedDeploymentModel}
           icon={Globe2}
-          badge={<Badge variant="primary">{recommendations.deploymentModel.ruleId}</Badge>}
           detail={recommendations.deploymentModel.reasons[0]}
         />
         <MetricTile
-          label="Cheapest Monthly Cost"
+          label="Cheapest (5 Standard Models)"
           value={formatInr(summary.cheapestMonthlyCostInr)}
           icon={Check}
-          badge={<Badge variant="success">{summary.cheapestOptionName}</Badge>}
-          detail={`Recommended fit (${costs.recommendedOption.name}): ${formatInr(summary.recommendedMonthlyCostInr)}/mo.`}
+          badge={
+            <Badge variant={workload.dataResidency === "on-campus" && summary.cheapestOptionName !== "On-premise" ? "warning" : "success"}>
+              {summary.cheapestOptionName}
+              {workload.dataResidency === "on-campus" &&
+              summary.cheapestOptionName !== "On-premise"
+                ? " · Ref only"
+                : ""}
+            </Badge>
+          }
+          detail={
+            workload.dataResidency === "on-campus"
+              ? `Private on-campus baseline (On-premise): ${formatInr(summary.recommendedMonthlyCostInr)}/mo; public-cloud rates are off-campus reference only.`
+              : `Recommended fit (${costs.recommendedOption.name}): ${formatInr(summary.recommendedMonthlyCostInr)}/mo.`
+          }
         />
         <MetricTile
-          label="Elasticity & SLA"
-          value={`${summary.slaBreachHours}h Breach`}
+          label="SLA Breach Hours"
+          value={`${summary.slaBreachHours} / ${SYSTEM_PARAMETERS.hoursPerDay}h`}
           icon={Activity}
           badge={
             <Badge variant={summary.slaBreachHours > 0 ? "warning" : "success"}>
               {elasticity.metrics.savingsPct}% saved
             </Badge>
           }
-          detail={`Elastic scaling saves ${formatInr(summary.elasticMonthlySavingsInr)}/mo vs fixed peak.`}
+          detail={`${SLA_BREACH_EXPLANATION} Elastic scaling saves ${formatInr(summary.elasticMonthlySavingsInr)}/mo.`}
         />
       </div>
 
@@ -293,9 +338,9 @@ export function SharedScenarioView({ initialScenario }) {
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle>30-Day Cost Comparison</CardTitle>
+            <CardTitle>{SYSTEM_PARAMETERS.daysPerMonth}-Day Cost Comparison</CardTitle>
             <CardDescription>
-              Compute, storage, and transfer totals across all 5 rate-card models.
+              Compute, storage, and transfer totals across the 5 standard models (public-cloud costs are reference only when on-campus residency is active).
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -305,9 +350,9 @@ export function SharedScenarioView({ initialScenario }) {
 
         <Card>
           <CardHeader>
-            <CardTitle>24-Hour Elasticity Profile</CardTitle>
+            <CardTitle>{SYSTEM_PARAMETERS.hoursPerDay}-Hour Elasticity Profile</CardTitle>
             <CardDescription>
-              Required vs available instances honoring the 1-hour scale-up delay.
+              Required vs available instances honoring the {SYSTEM_PARAMETERS.scaleUpDelayHours}-hour scale-up delay.
             </CardDescription>
           </CardHeader>
           <CardContent>

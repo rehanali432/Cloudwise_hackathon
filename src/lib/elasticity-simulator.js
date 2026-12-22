@@ -2,9 +2,12 @@ import { selectOptimalIaaSTier } from "./cost-engine.js";
 import {
   IAAS_INSTANCES,
   PAAS_PRICING,
+  RATE_CARD_METRICS,
   SYSTEM_PARAMETERS,
 } from "./rate-card.js";
 import { formatHourLabel, summarizeTraffic, validateWorkload } from "./workload.js";
+
+export const SLA_BREACH_EXPLANATION = `Available instances are fewer than required at ${RATE_CARD_METRICS.targetUtilizationPct}% target utilisation.`;
 
 function roundTwo(value) {
   return Math.round((value + Number.EPSILON) * 100) / 100;
@@ -196,20 +199,23 @@ export function simulateElasticity(input, options = {}) {
       ? roundTwo((dailySavingsInr / dailyFixedCostInr) * 100)
       : 0;
 
+  const targetUtilPct = Math.round(targetUtil * 100);
+  const scaleUpDelay = SYSTEM_PARAMETERS.scaleUpDelayHours;
   const assumptions = [
-    `Scaling step uses ${profile.label} (${profile.capacityRps} req/s nominal, ${effectiveCapacityPerInstance} req/s effective at 70% target utilization, ₹${profile.hourlyPriceInr}/hr).`,
-    "Minimum of 1 active instance is enforced at every hour, even when traffic drops to 0 req/s.",
-    "1-hour scale-up delay: additional instances requested during hour t become active at hour t+1, causing SLA breach indicators during sudden demand jumps.",
+    `Scaling step uses ${profile.label} (${profile.capacityRps} req/s nominal, ${effectiveCapacityPerInstance} req/s effective at ${targetUtilPct}% target utilization, ₹${profile.hourlyPriceInr}/hr).`,
+    `Minimum of ${minInstances} active instance is enforced at every hour, even when traffic drops to 0 req/s.`,
+    `${scaleUpDelay}-hour scale-up delay: additional instances requested during hour t become active at hour t+${scaleUpDelay}, causing SLA breach hours (${SLA_BREACH_EXPLANATION.toLowerCase()}).`,
     "Scale-down policy: excess idle instances observed during hour t are released on the next hour boundary (t+1), keeping elastic waste bounded.",
     options.warmStart
       ? "Warm start enabled: hour 00:00 begins pre-scaled to hour 00:00 required capacity."
-      : "Cold baseline start: hour 00:00 starts at the minimum 1 instance and reacts on hour 01:00 if needed.",
+      : `Cold baseline start: hour 00:00 starts at the minimum ${minInstances} instance and reacts on hour 01:00 if needed.`,
   ];
 
   return {
     workload,
     profile,
     effectiveCapacityPerInstance,
+    slaBreachExplanation: SLA_BREACH_EXPLANATION,
     hourly,
     metrics: {
       peakRps: trafficSummary.peakRps,

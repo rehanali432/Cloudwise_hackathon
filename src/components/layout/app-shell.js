@@ -41,7 +41,7 @@ function SidebarContent({ pathname, onNavigate }) {
       >
         {WORKSPACE_NAV_GROUPS.map((group) => (
           <div key={group.label}>
-            <p className="px-3 text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
+            <p className="px-3 text-xs font-medium text-slate-400">
               {group.label}
             </p>
             <ul className="mt-1.5 space-y-0.5">
@@ -76,7 +76,7 @@ function SidebarContent({ pathname, onNavigate }) {
                         className={cn(
                           "h-4 w-4 shrink-0 transition-colors",
                           isActive
-                            ? "text-[#22D3EE]"
+                            ? "text-[#4F8CFF]"
                             : "text-slate-400 group-hover:text-slate-200"
                         )}
                       />
@@ -98,7 +98,7 @@ function SidebarContent({ pathname, onNavigate }) {
         >
           <span className="flex items-center gap-2">
             <span
-              className="h-1.5 w-1.5 rounded-full bg-[#22D3EE]"
+              className="h-1.5 w-1.5 rounded-full bg-[#4F8CFF]"
               aria-hidden="true"
             />
             <span className="font-medium">ABES Cloud 2026</span>

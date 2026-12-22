@@ -32,6 +32,10 @@ export function calculateBreakEvenAnalysis(input) {
   const monthlyCloudRate = cloudBaseline.totalMonthlyCostInr;
   const monthlyOnDemandRate = byId["on-demand-iaas"].totalMonthlyCostInr;
   const monthlyPaasRate = byId.paas.totalMonthlyCostInr;
+  const onPremSizing = costReport.sizing.onPremSizing;
+  const onPremServers = onPremSizing.requiredServers;
+  const onPremInitialCapexInr = onPremSizing.totalInitialCapexInr;
+  const onPremMonthlyUpkeepInr = onPremSizing.totalMonthlyUpkeepInr;
 
   const months = [];
   let breakEvenMonthRecommended = null;
@@ -39,8 +43,7 @@ export function calculateBreakEvenAnalysis(input) {
 
   for (let m = 0; m <= ON_PREMISE_PRICING.amortizationMonths; m += 1) {
     const onPremCumulativeInr = roundTwo(
-      ON_PREMISE_PRICING.initialCapexInr +
-        m * ON_PREMISE_PRICING.monthlyUpkeepInr
+      onPremInitialCapexInr + m * onPremMonthlyUpkeepInr
     );
     const recommendedCloudCumulativeInr = roundTwo(m * monthlyCloudRate);
     const onDemandCumulativeInr = roundTwo(m * monthlyOnDemandRate);
@@ -75,6 +78,9 @@ export function calculateBreakEvenAnalysis(input) {
   return {
     comparedCloudOption: cloudBaseline.name,
     monthlyCloudRate,
+    onPremServers,
+    onPremInitialCapexInr,
+    onPremMonthlyUpkeepInr,
     horizonMonths: ON_PREMISE_PRICING.amortizationMonths,
     breakEvenMonthRecommended,
     breakEvenMonthOnDemand,

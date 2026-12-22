@@ -41,7 +41,7 @@ function mapDatabaseError(error, fallbackMessage) {
     return new ScenarioStoreError(
       "INVALID_SCENARIO_ID",
       400,
-      "The provided scenario identifier is invalid."
+      "Invalid scenario ID format. Open the scenario from /scenarios or pass a valid UUID."
     );
   }
 
@@ -49,11 +49,15 @@ function mapDatabaseError(error, fallbackMessage) {
     return new ScenarioStoreError(
       "DATABASE_PERMISSION_ERROR",
       503,
-      "Database permission denied. Verify SUPABASE_SERVICE_ROLE_KEY is configured server-side."
+      "Database permission denied. Ensure server SUPABASE_SERVICE_ROLE_KEY (secret key, not anon/publishable) is configured and supabase/schema.sql has been applied."
     );
   }
 
-  return new ScenarioStoreError("DATABASE_ERROR", 502, rawMessage);
+  return new ScenarioStoreError(
+    "DATABASE_ERROR",
+    502,
+    `Database error: ${rawMessage}. Verify your Supabase project is active on /about and retry.`
+  );
 }
 
 /**
@@ -214,7 +218,7 @@ export async function getScenarioById(id, injectedClient) {
     throw new ScenarioStoreError(
       "INVALID_SCENARIO_ID",
       400,
-      "Invalid scenario ID format. Expected a UUID."
+      "Invalid scenario ID format (expected a UUID). Open a saved scenario from /scenarios instead."
     );
   }
 
@@ -233,7 +237,7 @@ export async function getScenarioById(id, injectedClient) {
     throw new ScenarioStoreError(
       "SCENARIO_NOT_FOUND",
       404,
-      `No scenario found with ID "${id}".`
+      `No saved scenario found with ID "${id}". Check that the share URL is complete or create a new scenario in /analyzer.`
     );
   }
 

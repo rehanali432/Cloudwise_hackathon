@@ -53,7 +53,13 @@ test("compareScenarios computes accurate side-by-side deltas across two scenario
 
   const result = compareScenarios(scenarioA, scenarioB);
   assert.equal(result.modelComparisons.length, 5);
-  assert.equal(result.workloadDiffs.length >= 10, true);
+  assert.equal(result.workloadDiffs.length >= 11, true);
+  assert.equal(
+    result.workloadDiffs.some(
+      (d) => d.label === "On-Premise Servers (Large)" && d.a === "2 server(s)" && d.b === "2 server(s)"
+    ),
+    true
+  );
   assert.equal(
     result.summary.cheapestDeltaInr,
     Number(

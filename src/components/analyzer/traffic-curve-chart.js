@@ -10,6 +10,8 @@ import {
   YAxis,
 } from "recharts";
 import { CLOUDWISE_COLORS } from "@/lib/design-tokens";
+import { useCompactViewport } from "@/lib/use-compact-viewport";
+import { formatIndianNumber } from "@/lib/utils";
 import { formatHourLabel } from "@/lib/workload";
 
 function TrafficTooltip({ active, payload, label }) {
@@ -18,9 +20,10 @@ function TrafficTooltip({ active, payload, label }) {
 
   return (
     <div className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs shadow-md">
-      <p className="font-mono font-semibold text-[#111827]">{label}</p>
+      <p className="font-semibold text-[#111827]">{label}</p>
       <p className="mt-0.5 tabular-nums text-[#2563EB]">
-        Demand: <span className="font-semibold">{rps} req/s</span>
+        Demand:{" "}
+        <span className="font-semibold">{formatIndianNumber(rps)} req/s</span>
       </p>
     </div>
   );
@@ -30,6 +33,8 @@ function TrafficTooltip({ active, payload, label }) {
  * Live 24-hour Recharts preview reacting as users edit hourly req/s values.
  */
 export function TrafficCurveChart({ hourlyTraffic }) {
+  const isCompact = useCompactViewport();
+
   const chartData = hourlyTraffic.map((value, hour) => ({
     hour: formatHourLabel(hour),
     rps: Number.isFinite(Number(value)) && Number(value) >= 0 ? Number(value) : 0,
@@ -40,18 +45,18 @@ export function TrafficCurveChart({ hourlyTraffic }) {
       <ResponsiveContainer width="100%" height="100%">
         <AreaChart
           data={chartData}
-          margin={{ top: 10, right: 12, left: -12, bottom: 0 }}
+          margin={{ top: 10, right: 8, left: 0, bottom: 0 }}
         >
           <defs>
             <linearGradient id="cwTrafficFill" x1="0" y1="0" x2="0" y2="1">
               <stop
                 offset="5%"
-                stopColor={CLOUDWISE_COLORS.brand.electricBlue}
-                stopOpacity={0.28}
+                stopColor={CLOUDWISE_COLORS.brand.electricBlueAction}
+                stopOpacity={0.25}
               />
               <stop
                 offset="95%"
-                stopColor={CLOUDWISE_COLORS.brand.electricBlue}
+                stopColor={CLOUDWISE_COLORS.brand.electricBlueAction}
                 stopOpacity={0.02}
               />
             </linearGradient>
@@ -63,22 +68,24 @@ export function TrafficCurveChart({ hourlyTraffic }) {
           />
           <XAxis
             dataKey="hour"
-            tick={{ fontSize: 11, fill: "#64748B" }}
+            tick={{ fontSize: 10, fill: "#64748B" }}
             tickLine={false}
+            tickMargin={6}
             axisLine={{ stroke: "#E2E8F0" }}
-            interval={2}
+            interval={isCompact ? 5 : 2}
           />
           <YAxis
-            tick={{ fontSize: 11, fill: "#64748B" }}
+            tick={{ fontSize: 10, fill: "#64748B" }}
             tickLine={false}
             axisLine={false}
-            width={44}
+            width={isCompact ? 38 : 46}
+            tickFormatter={(v) => formatIndianNumber(v)}
           />
           <Tooltip content={<TrafficTooltip />} />
           <Area
             type="monotone"
             dataKey="rps"
-            stroke={CLOUDWISE_COLORS.brand.electricBlue}
+            stroke={CLOUDWISE_COLORS.brand.electricBlueAction}
             strokeWidth={2}
             fill="url(#cwTrafficFill)"
             isAnimationActive={false}

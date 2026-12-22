@@ -11,7 +11,7 @@ import {
   PUBLIC_NAV_LINKS,
   WORKSPACE_NAV_GROUPS,
 } from "../src/lib/navigation.js";
-import { cn } from "../src/lib/utils.js";
+import { cn, formatCompactInr, formatIndianNumber } from "../src/lib/utils.js";
 
 const APP_ROOT = path.resolve(process.cwd(), "src/app");
 
@@ -63,4 +63,6 @@ test("every navigation link maps to an existing App Router page", () => {
 test("cn utility merges conflicting Tailwind utilities cleanly", () => {
   assert.equal(cn("px-4 py-2", "px-6"), "py-2 px-6");
   assert.equal(cn("text-sm", false && "font-bold", "text-base"), "text-base");
+  assert.equal(formatIndianNumber(120000), "1,20,000");
+  assert.equal(formatCompactInr(240000), "₹2.4L");
 });

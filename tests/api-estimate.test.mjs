@@ -34,10 +34,14 @@ test("buildEstimateResponse rejects invalid payloads with 400 validation errors"
   assert.ok(bad.error.fieldErrors.hourlyTraffic);
 });
 
-test("getHealthPayload includes roll number, problem number 2, and commit hash", () => {
+test("getHealthPayload includes roll_no, problem, commit, and legacy fields", () => {
   const payload = getHealthPayload();
   assert.equal(payload.status, "ok");
+  assert.equal(typeof payload.roll_no, "string");
+  assert.equal(payload.roll_no, "2500320100907");
+  assert.strictEqual(payload.problem, 2);
+  assert.match(payload.commit, /^[0-9a-f]{7,40}$/i);
   assert.equal(payload.problemNumber, 2);
   assert.equal(payload.rollNumber, "2500320100907");
-  assert.match(payload.commitHash, /^[0-9a-f]{7,40}$/i);
+  assert.equal(payload.commitHash, payload.commit);
 });

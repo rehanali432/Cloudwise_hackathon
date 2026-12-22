@@ -23,12 +23,12 @@ export function PageHeader({
         {eyebrow || badge ? (
           <div className="flex flex-wrap items-center gap-2">
             {eyebrow ? (
-              <span className="text-[11px] font-semibold tracking-wider text-[#2563EB] uppercase">
+              <span className="text-xs font-semibold text-[#2563EB]">
                 {eyebrow}
               </span>
             ) : null}
             {badge ? (
-              <Badge variant="outline" className="font-mono text-[11px]">
+              <Badge variant="outline" className="text-xs">
                 {badge}
               </Badge>
             ) : null}

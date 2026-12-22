@@ -5,7 +5,7 @@ import { useState } from "react";
 import { BookmarkCheck, Check, Copy, ExternalLink, Loader2, Save } from "lucide-react";
 import { validateWorkload } from "@/lib/workload";
 import { useWorkload } from "@/components/providers/workload-provider";
-import { Alert, Button, buttonVariants } from "@/components/ui";
+import { Alert, Button, buttonVariants, Input } from "@/components/ui";
 
 /**
  * Persists the current workload to Supabase PostgreSQL via /api/scenarios
@@ -16,13 +16,15 @@ export function SaveScenarioButton({ workload }) {
   const [saving, setSaving] = useState(false);
   const [savedRecord, setSavedRecord] = useState(null);
   const [errorMessage, setErrorMessage] = useState("");
+  const [adminKey, setAdminKey] = useState("");
   const [copied, setCopied] = useState(false);
 
   async function handleSave(asNew = false) {
     const check = validateWorkload(workload);
     if (!check.valid) {
+      const firstError = Object.values(check.errors)[0];
       setErrorMessage(
-        "Resolve workload validation errors before saving to the database."
+        `${firstError || "Workload fields have validation errors."} Fix the highlighted inputs in the form above and try saving again.`
       );
       return;
     }
@@ -37,17 +39,22 @@ export function SaveScenarioButton({ workload }) {
         ? `/api/scenarios/${targetId}`
         : "/api/scenarios";
       const method = targetId ? "PATCH" : "POST";
+      const headers = { "Content-Type": "application/json" };
+      if (targetId && adminKey.trim()) {
+        headers["x-admin-key"] = adminKey.trim();
+      }
 
       const response = await fetch(endpoint, {
         method,
-        headers: { "Content-Type": "application/json" },
+        headers,
         body: JSON.stringify(check.normalized),
       });
       const payload = await response.json();
 
       if (!response.ok) {
         setErrorMessage(
-          payload?.error || "Unable to save scenario to database."
+          payload?.error ||
+            "Unable to save scenario. Check your inputs or database settings on /about and try again."
         );
         return;
       }
@@ -57,7 +64,7 @@ export function SaveScenarioButton({ workload }) {
       loadWorkloadIntoWorkspace(saved.workload, saved.id);
     } catch {
       setErrorMessage(
-        "Network error while contacting the scenario API. Please try again."
+        "Network error while contacting /api/scenarios. Check your connection or local server and click Save again."
       );
     } finally {
       setSaving(false);
@@ -97,15 +104,25 @@ export function SaveScenarioButton({ workload }) {
         </Button>
 
         {editingScenarioId ? (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={saving}
-            onClick={() => handleSave(true)}
-          >
-            <span>Save as Copy</span>
-          </Button>
+          <>
+            <Input
+              type="password"
+              value={adminKey}
+              onChange={(e) => setAdminKey(e.target.value)}
+              placeholder="Admin key (to update existing)"
+              aria-label="Admin key to update existing scenario"
+              className="h-8 w-52 text-xs"
+            />
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={saving}
+              onClick={() => handleSave(true)}
+            >
+              <span>Save as Copy</span>
+            </Button>
+          </>
         ) : null}
       </div>
 

@@ -14,11 +14,14 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import { formatInr } from "@/lib/cost-engine";
+import { formatIndianNumber } from "@/lib/utils";
 import {
   ANCILLARY_RATES,
   IAAS_INSTANCES,
   ON_PREMISE_PRICING,
   PAAS_PRICING,
+  RATE_CARD_METRICS,
+  RESERVED_IAAS_POLICY,
   SAAS_PRICING,
   SYSTEM_PARAMETERS,
 } from "@/lib/rate-card";
@@ -51,13 +54,13 @@ const QUICK_LAUNCH_MODULES = [
   },
   {
     title: "Monthly Cost Comparison",
-    description: "Compare On-demand IaaS, Reserved IaaS, PaaS, SaaS, and On-premise.",
+    description: `Compare On-demand IaaS, Reserved IaaS, PaaS, SaaS, and On-premise across ${SYSTEM_PARAMETERS.hoursPerMonth}h.`,
     href: "/costs",
     Icon: IndianRupee,
   },
   {
-    title: "24h Elasticity Simulator",
-    description: "Model hourly auto-scaling, 1-hour warm-up delays, and SLA breaches.",
+    title: `${SYSTEM_PARAMETERS.hoursPerDay}h Elasticity Simulator`,
+    description: `Model hourly auto-scaling, ${SYSTEM_PARAMETERS.scaleUpDelayHours}-hour warm-up delays, and SLA Breach hours.`,
     href: "/simulator",
     Icon: Activity,
   },
@@ -91,7 +94,6 @@ export function DashboardView({
         eyebrow="Workspace Overview"
         title="CloudWise Advisory Dashboard"
         description="Launch workload modeling, compare 30-day rate-card costs, simulate 24-hour elasticity, and manage saved scenarios."
-        badge="Problem Statement 2"
         actions={
           <>
             <Link
@@ -117,7 +119,7 @@ export function DashboardView({
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <MetricTile
             label="Saved Scenarios"
-            value={String(savedScenarioCount)}
+            value={formatIndianNumber(savedScenarioCount)}
             icon={FolderKanban}
             badge={
               <Badge
@@ -132,7 +134,7 @@ export function DashboardView({
                 {dbError
                   ? "Offline"
                   : !dbConfigured
-                    ? "DB Pending"
+                    ? "Not configured"
                     : savedScenarioCount > 0
                       ? "Synced"
                       : "Empty"}
@@ -140,9 +142,9 @@ export function DashboardView({
             }
             detail={
               dbError
-                ? "Could not query Supabase right now."
+                ? "Database query failed. Check Supabase status on /about and retry."
                 : !dbConfigured
-                  ? "Configure Supabase env variables to persist scenarios."
+                  ? "Set NEXT_PUBLIC_SUPABASE_URL and server-only SUPABASE_SERVICE_ROLE_KEY in environment variables to save scenarios."
                   : savedScenarioCount > 0
                     ? "Stored persistently in Supabase PostgreSQL."
                     : "Save your first scenario from the Workload Analyzer."
@@ -152,22 +154,24 @@ export function DashboardView({
             label="Cost Models"
             value="5 Models"
             icon={Layers}
-            badge={<Badge variant="primary">Rate Card</Badge>}
             detail="On-demand IaaS, Reserved IaaS, PaaS, SaaS, On-premise."
           />
           <MetricTile
             label="Target Utilization"
-            value={`${Math.round(SYSTEM_PARAMETERS.targetUtilization * 100)}%`}
+            value={`${RATE_CARD_METRICS.targetUtilizationPct}%`}
             icon={Activity}
-            badge={<Badge variant="cyan">{SYSTEM_PARAMETERS.scaleUpDelayHours}h Delay</Badge>}
-            detail={`Minimum ${SYSTEM_PARAMETERS.minimumInstances} instance every hour across 24h.`}
+            badge={
+              <Badge variant="primary">
+                {SYSTEM_PARAMETERS.scaleUpDelayHours}h Delay
+              </Badge>
+            }
+            detail={`Minimum ${SYSTEM_PARAMETERS.minimumInstances} instance every hour across ${SYSTEM_PARAMETERS.hoursPerDay}h.`}
           />
           <MetricTile
             tone="navy"
             label="Billing Window"
-            value={`${SYSTEM_PARAMETERS.hoursPerMonth} hrs`}
+            value={`${formatIndianNumber(SYSTEM_PARAMETERS.hoursPerMonth)} hrs`}
             icon={Clock}
-            badge={<Badge variant="cyanDark">30 Days</Badge>}
             detail={`Storage ₹${ANCILLARY_RATES.storagePerGbMonthlyInr}/GB · Transfer ₹${ANCILLARY_RATES.dataTransferPerGbInr}/GB.`}
           />
         </div>
@@ -196,7 +200,9 @@ export function DashboardView({
             <CardContent className="space-y-3">
               {dbError ? (
                 <Alert variant="warning" title="Database connection unavailable">
-                  {dbError}
+                  {dbError} Check your Supabase credentials in{" "}
+                  <code>.env.local</code> or Vercel Environment Variables and
+                  refresh.
                 </Alert>
               ) : null}
 
@@ -237,8 +243,11 @@ export function DashboardView({
                         </p>
                         <p className="mt-0.5 text-xs text-[#64748B]">
                           {item.summary.recommendedServiceModel} ·{" "}
-                          {item.summary.recommendedDeploymentModel} · Cheapest{" "}
+                          {item.summary.recommendedDeploymentModel} · Cheapest (5 models){" "}
                           {formatInr(item.summary.cheapestMonthlyCostInr)}/mo
+                          {item.workload.dataResidency === "on-campus"
+                            ? " (on-campus residency)"
+                            : ""}
                         </p>
                       </div>
                       <Link
@@ -295,9 +304,6 @@ export function DashboardView({
             <CardHeader>
               <div className="flex items-center justify-between gap-2">
                 <CardTitle>Rate-Card Reference</CardTitle>
-                <Badge variant="outline" className="font-mono">
-                  ABES 2026
-                </Badge>
               </div>
               <CardDescription>
                 Official pricing inputs enforced across all CloudWise calculations.
@@ -319,11 +325,11 @@ export function DashboardView({
                         <td className="px-3 py-2 font-medium text-[#111827]">
                           {tier.name} ({tier.vcpu}vCPU/{tier.ramGb}GB)
                         </td>
-                        <td className="px-3 py-2 text-right font-mono text-[#475569]">
-                          {tier.capacityRps} req/s
+                        <td className="px-3 py-2 text-right text-[#475569]">
+                          {formatIndianNumber(tier.capacityRps)} req/s
                         </td>
-                        <td className="px-3 py-2 text-right font-mono font-semibold text-[#111827]">
-                          ₹{tier.hourlyPriceInr}/hr
+                        <td className="px-3 py-2 text-right font-semibold text-[#111827]">
+                          ₹{formatIndianNumber(tier.hourlyPriceInr)}/hr
                         </td>
                       </tr>
                     ))}
@@ -331,29 +337,30 @@ export function DashboardView({
                 </table>
               </div>
 
-              <dl className="divide-y divide-slate-100 text-xs">
+              <dl className="divide-y divide-slate-100 text-xs tabular-nums">
                 <div className="flex items-center justify-between py-2">
                   <dt className="text-[#64748B]">Reserved IaaS</dt>
-                  <dd className="font-mono font-medium text-[#111827]">
-                    40% discount · 720 hrs
+                  <dd className="font-medium text-[#111827]">
+                    {RATE_CARD_METRICS.reservedDiscountPct}% discount ·{" "}
+                    {RESERVED_IAAS_POLICY.billedHoursPerMonth} hrs
                   </dd>
                 </div>
                 <div className="flex items-center justify-between py-2">
                   <dt className="text-[#64748B]">PaaS Instance</dt>
-                  <dd className="font-mono font-medium text-[#111827]">
-                    ₹{PAAS_PRICING.hourlyPriceInr}/hr · {PAAS_PRICING.capacityRps} req/s
+                  <dd className="font-medium text-[#111827]">
+                    ₹{formatIndianNumber(PAAS_PRICING.hourlyPriceInr)}/hr · {formatIndianNumber(PAAS_PRICING.capacityRps)} req/s
                   </dd>
                 </div>
                 <div className="flex items-center justify-between py-2">
                   <dt className="text-[#64748B]">SaaS Subscription</dt>
-                  <dd className="font-mono font-medium text-[#111827]">
-                    ₹{SAAS_PRICING.monthlyPerUserInr}/user/mo
+                  <dd className="font-medium text-[#111827]">
+                    ₹{formatIndianNumber(SAAS_PRICING.monthlyPerUserInr)}/user/mo
                   </dd>
                 </div>
                 <div className="flex items-center justify-between py-2">
                   <dt className="text-[#64748B]">On-Premise Amortized</dt>
-                  <dd className="font-mono font-medium text-[#111827]">
-                    ₹{onPremMonthly.toFixed(2)}/mo
+                  <dd className="font-medium text-[#111827]">
+                    ₹{formatIndianNumber(onPremMonthly, 2)}/mo/srv
                   </dd>
                 </div>
               </dl>

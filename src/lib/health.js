@@ -26,15 +26,21 @@ export function resolveCommitHash() {
 }
 
 export function getHealthPayload() {
-  const rollNumber =
-    process.env.CLOUDWISE_ROLL_NUMBER?.trim() || DEFAULT_ROLL_NUMBER;
+  const rollNumber = String(
+    process.env.CLOUDWISE_ROLL_NUMBER?.trim() || DEFAULT_ROLL_NUMBER
+  );
+  const problemNumber = Number(APP_INFO.problemNumber);
+  const commitHash = resolveCommitHash();
 
   return {
     status: "ok",
     service: APP_INFO.name,
+    roll_no: rollNumber,
+    problem: problemNumber,
+    commit: commitHash,
     rollNumber,
-    problemNumber: APP_INFO.problemNumber,
-    commitHash: resolveCommitHash(),
+    problemNumber,
+    commitHash,
     timestamp: new Date().toISOString(),
   };
 }

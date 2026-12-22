@@ -15,6 +15,51 @@ function roundCurrency(value) {
 }
 
 /**
+ * Computes required On-premise Large VM server count and monthly cost:
+ * servers = max(minimumInstances, ceil(peak / (LargeCapacity * targetUtilization)))
+ */
+export function calculateOnPremiseSizing(peakRps) {
+  const safePeak = Math.max(0, Number(peakRps) || 0);
+  const nominalPerServerRps =
+    IAAS_INSTANCES.find((tier) => tier.id === "large")?.capacityRps || 400;
+  const singleServerEffectiveRps = Number(
+    (nominalPerServerRps * SYSTEM_PARAMETERS.targetUtilization).toFixed(6)
+  );
+  const requiredServers = Math.max(
+    SYSTEM_PARAMETERS.minimumInstances,
+    Math.ceil(safePeak / singleServerEffectiveRps)
+  );
+  const perServerAmortizedCapexInr =
+    ON_PREMISE_PRICING.initialCapexInr / ON_PREMISE_PRICING.amortizationMonths;
+  const perServerMonthlyInr = roundCurrency(
+    perServerAmortizedCapexInr + ON_PREMISE_PRICING.monthlyUpkeepInr
+  );
+  const totalInitialCapexInr = roundCurrency(
+    requiredServers * ON_PREMISE_PRICING.initialCapexInr
+  );
+  const totalMonthlyUpkeepInr = roundCurrency(
+    requiredServers * ON_PREMISE_PRICING.monthlyUpkeepInr
+  );
+  const totalMonthlyCostInr = roundCurrency(
+    requiredServers *
+      (perServerAmortizedCapexInr + ON_PREMISE_PRICING.monthlyUpkeepInr)
+  );
+
+  return {
+    nominalPerServerRps,
+    singleServerEffectiveRps,
+    requiredServers,
+    effectiveCapacityRps: roundCurrency(
+      requiredServers * singleServerEffectiveRps
+    ),
+    perServerMonthlyInr,
+    totalInitialCapexInr,
+    totalMonthlyUpkeepInr,
+    totalMonthlyCostInr,
+  };
+}
+
+/**
  * Evaluates all IaaS VM tiers for a given peak request rate and selects the
  * cost-optimal tier (breaking exact cost ties by fewest required instances).
  */
@@ -121,14 +166,15 @@ export function calculateMonthlyCosts(input) {
   const saasTotalInr = saasComputeInr;
 
   // 5. On-premise
-  const onPremAmortizedCapexInr =
-    ON_PREMISE_PRICING.initialCapexInr / ON_PREMISE_PRICING.amortizationMonths;
-  const onPremComputeInr = roundCurrency(
-    onPremAmortizedCapexInr + ON_PREMISE_PRICING.monthlyUpkeepInr
-  );
+  const onPremSizing = calculateOnPremiseSizing(traffic.peakRps);
+  const onPremComputeInr = onPremSizing.totalMonthlyCostInr;
   const onPremTotalInr = onPremComputeInr;
-  const onPremSingleVmLimitRps = Number(
-    (400 * SYSTEM_PARAMETERS.targetUtilization).toFixed(6)
+  const onPremSingleVmLimitRps = onPremSizing.singleServerEffectiveRps;
+
+  const isCampusRestricted = workload.dataResidency === "on-campus";
+  const targetUtilPct = Math.round(SYSTEM_PARAMETERS.targetUtilization * 100);
+  const reservedDiscountPct = Math.round(
+    RESERVED_IAAS_POLICY.discountRate * 100
   );
 
   const options = [
@@ -146,12 +192,14 @@ export function calculateMonthlyCosts(input) {
       totalMonthlyCostInr: onDemandTotalInr,
       formulaNote: `${iaasTier.requiredInstances} × ₹${iaasTier.hourlyPriceInr}/hr × ${SYSTEM_PARAMETERS.hoursPerMonth}h + storage + transfer`,
       includesCloudAncillary: true,
+      isPublicCloud: true,
+      isReferenceOnly: isCampusRestricted,
     },
     {
       id: "reserved-iaas",
       name: "Reserved IaaS",
       serviceCategory: "IaaS",
-      instanceLabel: `${iaasTier.requiredInstances} × ${iaasTier.name} (-40%)`,
+      instanceLabel: `${iaasTier.requiredInstances} × ${iaasTier.name} (-${reservedDiscountPct}%)`,
       instances: iaasTier.requiredInstances,
       unitRateLabel: `₹${(iaasTier.hourlyPriceInr * RESERVED_IAAS_POLICY.effectiveMultiplier).toFixed(2)}/hr`,
       effectiveCapacityRps: iaasTier.effectiveCapacityRps,
@@ -159,8 +207,10 @@ export function calculateMonthlyCosts(input) {
       storageCostInr,
       transferCostInr,
       totalMonthlyCostInr: reservedTotalInr,
-      formulaNote: `${iaasTier.requiredInstances} × ₹${iaasTier.hourlyPriceInr}/hr × 0.60 × ${SYSTEM_PARAMETERS.hoursPerMonth}h + storage + transfer`,
+      formulaNote: `${iaasTier.requiredInstances} × ₹${iaasTier.hourlyPriceInr}/hr × ${RESERVED_IAAS_POLICY.effectiveMultiplier.toFixed(2)} × ${RESERVED_IAAS_POLICY.billedHoursPerMonth}h + storage + transfer`,
       includesCloudAncillary: true,
+      isPublicCloud: true,
+      isReferenceOnly: isCampusRestricted,
     },
     {
       id: "paas",
@@ -176,12 +226,14 @@ export function calculateMonthlyCosts(input) {
       totalMonthlyCostInr: paasTotalInr,
       formulaNote: `${paasInstances} × ₹${PAAS_PRICING.hourlyPriceInr}/hr × ${SYSTEM_PARAMETERS.hoursPerMonth}h + storage + transfer`,
       includesCloudAncillary: true,
+      isPublicCloud: true,
+      isReferenceOnly: isCampusRestricted,
     },
     {
       id: "saas",
       name: "SaaS",
       serviceCategory: "SaaS",
-      instanceLabel: `${workload.users} licensed users`,
+      instanceLabel: `${workload.users.toLocaleString("en-IN")} licensed users`,
       instances: workload.users,
       unitRateLabel: `₹${SAAS_PRICING.monthlyPerUserInr}/user/mo`,
       effectiveCapacityRps: null,
@@ -189,43 +241,48 @@ export function calculateMonthlyCosts(input) {
       storageCostInr: 0,
       transferCostInr: 0,
       totalMonthlyCostInr: saasTotalInr,
-      formulaNote: `${workload.users} users × ₹${SAAS_PRICING.monthlyPerUserInr}/mo (storage & egress bundled)`,
+      formulaNote: `${workload.users.toLocaleString("en-IN")} users × ₹${SAAS_PRICING.monthlyPerUserInr}/mo (storage & egress bundled)`,
       includesCloudAncillary: false,
+      isPublicCloud: true,
+      isReferenceOnly: isCampusRestricted,
     },
     {
       id: "on-premise",
       name: "On-premise",
       serviceCategory: "On-premise",
-      instanceLabel: "1 × Large VM (Capex 36m)",
-      instances: 1,
-      unitRateLabel: "₹9,666.67/mo",
-      effectiveCapacityRps: onPremSingleVmLimitRps,
+      instanceLabel: `${onPremSizing.requiredServers} × Large VM (Capex ${ON_PREMISE_PRICING.amortizationMonths}m)`,
+      instances: onPremSizing.requiredServers,
+      unitRateLabel: `${formatInr(onPremSizing.perServerMonthlyInr)}/server/mo`,
+      effectiveCapacityRps: onPremSizing.effectiveCapacityRps,
       computeCostInr: onPremComputeInr,
       storageCostInr: 0,
       transferCostInr: 0,
       totalMonthlyCostInr: onPremTotalInr,
-      formulaNote: "(₹240,000 / 36) + ₹3,000/mo upkeep",
+      formulaNote: `${onPremSizing.requiredServers} × [(₹${ON_PREMISE_PRICING.initialCapexInr.toLocaleString("en-IN")} / ${ON_PREMISE_PRICING.amortizationMonths}) + ₹${ON_PREMISE_PRICING.monthlyUpkeepInr.toLocaleString("en-IN")}]`,
       includesCloudAncillary: false,
+      isPublicCloud: false,
+      isReferenceOnly: false,
       exceedsSingleVmCapacity: traffic.peakRps > onPremSingleVmLimitRps,
     },
   ];
 
-  // Identify cheapest and highest options
+  // Identify cheapest and highest among the 5 standard models
   const sortedByCost = [...options].sort(
     (a, b) => a.totalMonthlyCostInr - b.totalMonthlyCostInr
   );
   const cheapest = sortedByCost[0];
   const mostExpensive = sortedByCost[sortedByCost.length - 1];
 
-  // Map recommended architectural model onto the corresponding cost option
+  // Map recommended architectural model onto the corresponding rate-card cost baseline.
+  // When data must stay on campus, On-premise reflects the private deployment baseline while
+  // public-cloud models are labeled as off-campus reference only.
   let recommendedCostId = "paas";
-  if (recommendation.serviceModel.model === "SaaS") {
+  if (isCampusRestricted || recommendation.deploymentModel.model === "Private Cloud") {
+    recommendedCostId = "on-premise";
+  } else if (recommendation.serviceModel.model === "SaaS") {
     recommendedCostId = "saas";
   } else if (recommendation.serviceModel.model === "IaaS") {
-    recommendedCostId =
-      recommendation.deploymentModel.model === "Private Cloud"
-        ? "on-premise"
-        : "reserved-iaas";
+    recommendedCostId = "reserved-iaas";
   }
   const recommendedOption =
     options.find((opt) => opt.id === recommendedCostId) || options[0];
@@ -277,33 +334,45 @@ export function calculateMonthlyCosts(input) {
   }
 
   driverInsights.push(
-    `Reserved IaaS reduces IaaS compute by 40% (saving ₹${roundCurrency(onDemandComputeInr - reservedComputeInr).toLocaleString("en-IN")}/mo vs peak-sized On-demand IaaS across 720 hours).`
+    `Reserved IaaS reduces IaaS compute by ${reservedDiscountPct}% (saving ₹${roundCurrency(onDemandComputeInr - reservedComputeInr).toLocaleString("en-IN")}/mo vs peak-sized On-demand IaaS across ${SYSTEM_PARAMETERS.hoursPerMonth} hours).`
   );
 
-  if (traffic.peakRps > onPremSingleVmLimitRps) {
+  if (isCampusRestricted) {
     driverInsights.push(
-      `Warning: Peak demand (${traffic.peakRps} req/s) exceeds a single On-premise Large VM's ${onPremSingleVmLimitRps} req/s effective capacity; additional hardware would be required.`
+      `Data must stay on campus: public-cloud prices (On-demand IaaS, Reserved IaaS, PaaS, SaaS) are shown for reference only, while On-premise (${onPremSizing.requiredServers} Large server(s) at ${formatInr(onPremTotalInr)}/mo) represents the private deployment baseline.`
+    );
+  }
+
+  if (onPremSizing.requiredServers > 1) {
+    driverInsights.push(
+      `Peak demand (${traffic.peakRps} req/s) exceeds 1 On-premise Large VM (${onPremSingleVmLimitRps} req/s effective at ${targetUtilPct}% utilization), requiring ${onPremSizing.requiredServers} On-premise servers (${formatInr(onPremTotalInr)}/mo).`
     );
   }
 
   const assumptions = [
-    `30-day billing cycle = ${SYSTEM_PARAMETERS.hoursPerMonth} hours; minimum ${SYSTEM_PARAMETERS.minimumInstances} instance provisioned per hour.`,
-    `Peak sizing uses ${Math.round(SYSTEM_PARAMETERS.targetUtilization * 100)}% target utilization: CEILING(Peak RPS / (Capacity × 0.70)).`,
+    `${SYSTEM_PARAMETERS.daysPerMonth}-day billing cycle = ${SYSTEM_PARAMETERS.hoursPerMonth} hours; minimum ${SYSTEM_PARAMETERS.minimumInstances} instance provisioned per hour.`,
+    `Peak sizing uses ${targetUtilPct}% target utilization: CEILING(Peak RPS / (Capacity × ${SYSTEM_PARAMETERS.targetUtilization.toFixed(2)})).`,
     `Selected IaaS tier (${iaasTier.name}: ${iaasTier.capacityRps} req/s @ ₹${iaasTier.hourlyPriceInr}/hr) requires ${iaasTier.requiredInstances} instance(s) for ${traffic.peakRps} req/s peak.`,
+    `On-premise servers = max(${SYSTEM_PARAMETERS.minimumInstances}, ceil(Peak / (${onPremSizing.nominalPerServerRps} × ${targetUtilPct}%))) = ${onPremSizing.requiredServers} Large VM server(s) at ₹${ON_PREMISE_PRICING.initialCapexInr.toLocaleString("en-IN")} capex / ${ON_PREMISE_PRICING.amortizationMonths} months + ₹${ON_PREMISE_PRICING.monthlyUpkeepInr.toLocaleString("en-IN")}/mo upkeep each.`,
     `Cloud compute options (On-demand IaaS, Reserved IaaS, PaaS) include Storage (₹${ANCILLARY_RATES.storagePerGbMonthlyInr}/GB) and Data Out (₹${ANCILLARY_RATES.dataTransferPerGbInr}/GB).`,
-    "SaaS bundles vendor storage and transfer inside the ₹150/user/month fee; On-premise reflects 36-month hardware capex amortization plus ₹3,000/month power and upkeep.",
+    `SaaS bundles vendor storage and transfer inside the ₹${SAAS_PRICING.monthlyPerUserInr}/user/month fee.`,
+    '"Cheapest" compares the 5 standard models (On-demand IaaS, Reserved IaaS, PaaS, SaaS, On-premise); the separate Mixed Base + Burst plan can cost less.',
   ];
 
   return {
     workload,
     trafficSummary: traffic,
     recommendation,
+    isCampusRestricted,
+    comparisonBasis: "5 standard models",
     sizing: {
       peakRps: traffic.peakRps,
       iaasTier,
       iaasEvaluations: iaasSizing.tierEvaluations,
       paasInstances,
       paasEffectiveCapacityRps: paasEffectiveCap,
+      onPremServers: onPremSizing.requiredServers,
+      onPremSizing,
     },
     ancillary: {
       storageGb: workload.storageGb,

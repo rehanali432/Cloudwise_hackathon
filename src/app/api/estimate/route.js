@@ -8,7 +8,8 @@ export async function POST(request) {
   } catch {
     return NextResponse.json(
       {
-        error: "Request body must contain valid JSON.",
+        error:
+          "Request body must contain valid JSON. Send a JSON object with users, storageGb, dataTransferOutGb, and 24 hourlyTraffic numbers.",
         code: "INVALID_JSON",
       },
       { status: 400 }

@@ -1,3 +1,5 @@
+import { calculateMonthlyCosts, calculateOnPremiseSizing } from "./cost-engine.js";
+
 /**
  * Computes side-by-side comparison deltas between two saved CloudWise scenarios.
  */
@@ -17,8 +19,22 @@ export function compareScenarios(scenarioA, scenarioB) {
   const aRec = aAnalysis.recommendations;
   const bRec = bAnalysis.recommendations;
 
-  const aCost = aAnalysis.costs;
-  const bCost = bAnalysis.costs;
+  // Compute fresh costs if an older stored record predates dynamic On-premise server scaling
+  const aCost =
+    aAnalysis.costs?.sizing?.onPremServers != null
+      ? aAnalysis.costs
+      : calculateMonthlyCosts(aWork);
+  const bCost =
+    bAnalysis.costs?.sizing?.onPremServers != null
+      ? bAnalysis.costs
+      : calculateMonthlyCosts(bWork);
+
+  const aOnPremServers =
+    aCost.sizing?.onPremServers ??
+    calculateOnPremiseSizing(aTraffic.peakRps).requiredServers;
+  const bOnPremServers =
+    bCost.sizing?.onPremServers ??
+    calculateOnPremiseSizing(bTraffic.peakRps).requiredServers;
 
   const aElast = aAnalysis.elasticity;
   const bElast = bAnalysis.elasticity;
@@ -134,6 +150,14 @@ export function compareScenarios(scenarioA, scenarioB) {
         delta: `${
           bCost.sizing.paasInstances - aCost.sizing.paasInstances >= 0 ? "+" : ""
         }${bCost.sizing.paasInstances - aCost.sizing.paasInstances}`,
+      },
+      {
+        label: "On-Premise Servers (Large)",
+        a: `${aOnPremServers} server(s)`,
+        b: `${bOnPremServers} server(s)`,
+        delta: `${bOnPremServers - aOnPremServers >= 0 ? "+" : ""}${
+          bOnPremServers - aOnPremServers
+        } srv`,
       },
       {
         label: "SLA Breach Hours",

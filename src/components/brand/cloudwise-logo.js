@@ -35,13 +35,13 @@ export function CloudWiseMark({ className }) {
       {/* Elasticity baseline nodes */}
       <path
         d="M12 26H24"
-        stroke="#22D3EE"
+        stroke="#93C5FD"
         strokeWidth="2"
         strokeLinecap="round"
       />
-      <circle cx="14" cy="18.5" r="1.5" fill="#22D3EE" />
+      <circle cx="14" cy="18.5" r="1.5" fill="#93C5FD" />
       <circle cx="18.5" cy="16.5" r="1.5" fill="#FFFFFF" />
-      <circle cx="23" cy="19" r="1.5" fill="#22D3EE" />
+      <circle cx="23" cy="19" r="1.5" fill="#93C5FD" />
     </svg>
   );
 }

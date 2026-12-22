@@ -2,11 +2,15 @@
 
 import { jsPDF } from "jspdf";
 import { calculateMonthlyCosts } from "./cost-engine";
-import { simulateElasticity } from "./elasticity-simulator";
+import {
+  simulateElasticity,
+  SLA_BREACH_EXPLANATION,
+} from "./elasticity-simulator";
 import {
   calculateBreakEvenAnalysis,
   calculateMixedInfrastructure,
 } from "./bonus-models";
+import { RATE_CARD_METRICS, SYSTEM_PARAMETERS } from "./rate-card";
 
 function formatPdfCurrency(amount) {
   return `INR ${Number(amount || 0).toLocaleString("en-IN", {
@@ -127,17 +131,33 @@ export function downloadWorkloadPdfReport(workload) {
 
   // Cost Comparison Table
   y += 20;
-  ensureSpace(150);
+  ensureSpace(170);
   doc.setTextColor(17, 24, 39);
   doc.setFont("helvetica", "bold");
   doc.setFontSize(12);
-  doc.text("2. 30-Day (720-Hour) Monthly Cost Breakdown", 40, y);
+  doc.text(
+    `2. ${SYSTEM_PARAMETERS.daysPerMonth}-Day (${SYSTEM_PARAMETERS.hoursPerMonth}-Hour) Monthly Cost Breakdown (5 Standard Models)`,
+    40,
+    y
+  );
   y += 18;
+
+  if (costReport.isCampusRestricted) {
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(9);
+    doc.setTextColor(180, 83, 9);
+    const campusWarning = doc.splitTextToSize(
+      "Note: Data must remain on campus. Public-cloud prices (On-demand IaaS, Reserved IaaS, PaaS, SaaS) are shown for off-campus reference only and are not the cost of the Private on-campus deployment.",
+      pageWidth - 80
+    );
+    doc.text(campusWarning, 40, y);
+    y += campusWarning.length * 12 + 4;
+  }
 
   doc.setFontSize(9);
   doc.setTextColor(100, 116, 139);
   doc.text("Option", 40, y);
-  doc.text("Compute", 230, y);
+  doc.text("Compute", 240, y);
   doc.text("Storage", 325, y);
   doc.text("Transfer", 405, y);
   doc.text("Total / Mo", 485, y);
@@ -150,16 +170,34 @@ export function downloadWorkloadPdfReport(workload) {
   costReport.options.forEach((opt) => {
     ensureSpace(20);
     doc.setTextColor(17, 24, 39);
-    const label = `${opt.name}${opt.isCheapest ? " (Cheapest)" : ""}${
+    const refTag = opt.isReferenceOnly ? " [Ref only]" : "";
+    const label = `${opt.name}${opt.isCheapest ? " (Cheapest of 5)" : ""}${
       opt.isRecommended ? " *" : ""
-    }`;
+    }${refTag}`;
     doc.text(label, 40, y);
-    doc.text(formatPdfCurrency(opt.computeCostInr), 230, y);
+    doc.text(formatPdfCurrency(opt.computeCostInr), 240, y);
     doc.text(formatPdfCurrency(opt.storageCostInr), 325, y);
     doc.text(formatPdfCurrency(opt.transferCostInr), 405, y);
     doc.text(formatPdfCurrency(opt.totalMonthlyCostInr), 485, y);
     y += 16;
   });
+
+  y += 6;
+  doc.setFontSize(9);
+  doc.setTextColor(71, 85, 105);
+  const onPremSizing = costReport.sizing.onPremSizing;
+  const targetUtilPct = RATE_CARD_METRICS.targetUtilizationPct;
+  const cheapestScopeWrapped = doc.splitTextToSize(
+    '"Cheapest" compares only the 5 standard models above; the separate Mixed Base + Burst strategy below can cost less.',
+    pageWidth - 80
+  );
+  doc.text(cheapestScopeWrapped, 40, y);
+  y += cheapestScopeWrapped.length * 12;
+
+  const onPremFormulaNote = `On-premise assumption: servers = max(${SYSTEM_PARAMETERS.minimumInstances}, ceil(peak / (${onPremSizing.nominalPerServerRps} x ${targetUtilPct}%))) = ${onPremSizing.requiredServers} Large server(s) (${formatPdfCurrency(onPremSizing.totalInitialCapexInr)} capex / ${breakEven.horizonMonths}m + ${formatPdfCurrency(onPremSizing.totalMonthlyUpkeepInr)}/mo upkeep).`;
+  const onPremWrapped = doc.splitTextToSize(onPremFormulaNote, pageWidth - 80);
+  doc.text(onPremWrapped, 40, y);
+  y += onPremWrapped.length * 12;
 
   // Elasticity & Bonus Insights
   y += 16;
@@ -174,22 +212,30 @@ export function downloadWorkloadPdfReport(workload) {
   doc.setFontSize(10);
   doc.setTextColor(71, 85, 105);
   const lines = [
-    `- Elasticity (${elasticity.profile.label}): Fixed ${formatPdfCurrency(
+    `- Elasticity (${elasticity.profile.label}, ${SYSTEM_PARAMETERS.scaleUpDelayHours}h scale-up delay): Fixed ${formatPdfCurrency(
       elasticity.metrics.monthlyFixedCostInr
     )}/mo vs Elastic ${formatPdfCurrency(
       elasticity.metrics.monthlyElasticCostInr
-    )}/mo (Savings: ${elasticity.metrics.savingsPct}%, SLA Breaches: ${
+    )}/mo (Savings: ${elasticity.metrics.savingsPct}%, SLA Breach Hours: ${
       elasticity.metrics.slaBreachHours
-    }h/day).`,
-    `- Mixed Infrastructure (${mixed.tier.name}): ${mixed.optimal.baseReservedInstances} Reserved base + up to ${mixed.optimal.maxBurstInstances} On-demand burst = ${formatPdfCurrency(
+    }h/${SYSTEM_PARAMETERS.hoursPerDay}h). SLA Breach means: ${SLA_BREACH_EXPLANATION}`,
+    `- Mixed Infrastructure${
+      costReport.isCampusRestricted ? " (Reference only - off-campus public cloud)" : ""
+    } (${mixed.tier.name}): ${mixed.optimal.baseReservedInstances} Reserved base + up to ${mixed.optimal.maxBurstInstances} On-demand burst = ${formatPdfCurrency(
       mixed.optimal.totalMonthlyInr
     )}/mo (saves ${formatPdfCurrency(
       mixed.savingsVsPeakOnDemandInr
-    )}/mo vs peak-sized On-demand).`,
-    `- On-Premise Break-Even vs ${breakEven.comparedCloudOption}: ${
+    )}/mo vs peak-sized On-demand; evaluated separately from the 5 standard models).`,
+    `- On-Premise Break-Even (${breakEven.onPremServers} Large server(s), ${formatPdfCurrency(
+      breakEven.onPremInitialCapexInr
+    )} capex + ${formatPdfCurrency(
+      breakEven.onPremMonthlyUpkeepInr
+    )}/mo upkeep) vs ${breakEven.comparedCloudOption}${
+      costReport.isCampusRestricted ? " [Reference]" : ""
+    }: ${
       breakEven.breakEvenMonthRecommended
-        ? `Month ${breakEven.breakEvenMonthRecommended} within 36-month horizon.`
-        : "Does not break even within 36 months at this workload spend."
+        ? `Month ${breakEven.breakEvenMonthRecommended} within ${breakEven.horizonMonths}-month horizon.`
+        : `Does not break even within ${breakEven.horizonMonths} months at this workload spend.`
     }`,
   ];
 

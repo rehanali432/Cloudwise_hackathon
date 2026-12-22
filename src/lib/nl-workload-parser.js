@@ -16,7 +16,9 @@ function extractMatchNumber(text, pattern) {
 export function parseNaturalLanguageWorkload(promptText) {
   const raw = typeof promptText === "string" ? promptText.trim() : "";
   if (!raw) {
-    throw new Error("Enter a short workload description to parse.");
+    throw new Error(
+      "No workload description entered. Type users, storage, or traffic details (or pick an example above) and click Populate Form."
+    );
   }
 
   const lower = raw.toLowerCase();

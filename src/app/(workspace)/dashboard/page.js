@@ -17,7 +17,9 @@ export default async function DashboardPage() {
     try {
       scenarios = await listScenarios();
     } catch (error) {
-      dbError = error?.message || "Failed to fetch scenarios from database.";
+      dbError =
+        error?.message ||
+        "Failed to fetch scenarios from Supabase. Verify your database URL and service-role key, then refresh.";
     }
   }
 

@@ -31,7 +31,7 @@ export default async function SharedScenarioPage({ params }) {
 
     const description = isStoreErr
       ? error.message
-      : "An unexpected error occurred while retrieving this shared scenario.";
+      : "Unexpected error retrieving this scenario. Verify your database connection on /about or return to /scenarios.";
 
     errorState = { title, description };
   }

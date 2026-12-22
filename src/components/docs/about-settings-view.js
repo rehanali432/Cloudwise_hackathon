@@ -27,12 +27,16 @@ export function AboutSettingsView({ dbStatus }) {
       const response = await fetch("/health", { cache: "no-store" });
       const data = await response.json();
       if (!response.ok) {
-        setHealthError("Health endpoint returned an error status.");
+        setHealthError(
+          `Health endpoint returned HTTP ${response.status}. Verify the server is running and reload the page.`
+        );
         return;
       }
       setHealthResult(data);
     } catch {
-      setHealthError("Unable to reach /health endpoint.");
+      setHealthError(
+        "Unable to reach /health. Confirm your internet connection or local Next.js server is running and click Test GET /health again."
+      );
     } finally {
       setChecking(false);
     }
@@ -98,7 +102,7 @@ export function AboutSettingsView({ dbStatus }) {
                 <CardTitle>Environment Readiness</CardTitle>
               </div>
               <Badge variant={dbStatus.configured ? "success" : "warning"}>
-                {dbStatus.configured ? "Supabase Configured" : "DB Env Pending"}
+                {dbStatus.configured ? "Supabase Configured" : "Not Configured"}
               </Badge>
             </div>
             <CardDescription>
@@ -121,6 +125,14 @@ export function AboutSettingsView({ dbStatus }) {
                 </span>
                 <Badge variant={dbStatus.hasServiceKey ? "success" : "outline"}>
                   {dbStatus.hasServiceKey ? "Set" : "Unset"}
+                </Badge>
+              </div>
+              <div className="flex items-center justify-between px-3.5 py-2.5">
+                <span className="font-mono text-[#475569]">
+                  CLOUDWISE_ADMIN_API_KEY (PATCH/DELETE)
+                </span>
+                <Badge variant={dbStatus.hasAdminKey ? "success" : "outline"}>
+                  {dbStatus.hasAdminKey ? "Set" : "Unset"}
                 </Badge>
               </div>
             </div>
@@ -158,7 +170,7 @@ export function AboutSettingsView({ dbStatus }) {
           {healthError ? <Alert variant="error">{healthError}</Alert> : null}
           {healthResult ? (
             <div className="rounded-xl border border-slate-800 bg-[#0B1020] p-4 text-xs text-slate-200">
-              <div className="mb-2 flex items-center gap-2 text-[#22D3EE]">
+              <div className="mb-2 flex items-center gap-2 text-[#93C5FD]">
                 <CheckCircle2 className="h-4 w-4" />
                 <span className="font-mono font-semibold">200 OK · /health</span>
               </div>

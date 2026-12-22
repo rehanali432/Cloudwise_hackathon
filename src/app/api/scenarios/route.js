@@ -16,7 +16,8 @@ function handleError(error) {
 
   return NextResponse.json(
     {
-      error: "Unexpected server error while accessing scenarios.",
+      error:
+        "Unexpected server error while accessing scenarios. Retry the request or check /about to verify Supabase settings.",
       code: "INTERNAL_ERROR",
     },
     { status: 500 }
@@ -41,7 +42,11 @@ export async function POST(request) {
     body = await request.json();
   } catch {
     return NextResponse.json(
-      { error: "Request body must be valid JSON.", code: "INVALID_JSON" },
+      {
+        error:
+          "Invalid JSON in request body. Send a valid JSON workload object matching the schema in README and retry.",
+        code: "INVALID_JSON",
+      },
       { status: 400 }
     );
   }

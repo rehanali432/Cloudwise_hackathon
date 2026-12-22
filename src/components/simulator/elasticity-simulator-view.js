@@ -6,25 +6,30 @@ import {
   Activity,
   AlertTriangle,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   IndianRupee,
   Info,
   ShieldAlert,
   SlidersHorizontal,
   TrendingDown,
 } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn, formatIndianNumber } from "@/lib/utils";
 import { formatInr } from "@/lib/cost-engine";
 import {
   resolveSimulatorProfile,
   simulateElasticity,
   SIMULATOR_PROFILES,
+  SLA_BREACH_EXPLANATION,
 } from "@/lib/elasticity-simulator";
+import { RATE_CARD_METRICS, SYSTEM_PARAMETERS } from "@/lib/rate-card";
 import { summarizeTraffic, validateWorkload } from "@/lib/workload";
 import { useWorkload } from "@/components/providers/workload-provider";
 import { PageHeader } from "@/components/layout/page-header";
 import {
   Alert,
   Badge,
+  Button,
   buttonVariants,
   Card,
   CardContent,
@@ -48,6 +53,7 @@ export function ElasticitySimulatorView() {
 
   const [selectedProfileId, setSelectedProfileId] = useState("auto");
   const [warmStart, setWarmStart] = useState(false);
+  const [showHourlyTable, setShowHourlyTable] = useState(false);
 
   if (!validation.valid) {
     return (
@@ -55,13 +61,13 @@ export function ElasticitySimulatorView() {
         <PageHeader
           eyebrow="Advisory & Modeling"
           title="24-Hour Elasticity Simulator"
-          description="Simulate hourly instance provisioning, 1-hour scale-up delays, SLA breach windows, and scaling savings."
+          description={`Simulate hourly provisioning, ${SYSTEM_PARAMETERS.scaleUpDelayHours}-hour scale-up delays, SLA Breach windows, and scaling savings.`}
         />
         <StateBlock
           variant="error"
           icon={ShieldAlert}
-          title="Valid Workload Required"
-          description="Resolve invalid inputs in the Workload Analyzer before running the 24-hour elasticity simulation."
+          title="Valid workload inputs required"
+          description="Some workload fields or hourly traffic values are missing or negative. Return to the Workload Analyzer, correct any highlighted inputs, and reopen the simulator."
           actions={
             <Link
               href="/analyzer"
@@ -89,14 +95,14 @@ export function ElasticitySimulatorView() {
 
   const { metrics, hourly, profile, effectiveCapacityPerInstance, assumptions } =
     sim;
+  const breachRows = hourly.filter((row) => row.slaBreach);
 
   return (
     <div className="space-y-6">
       <PageHeader
         eyebrow="Advisory & Modeling"
         title="24-Hour Elasticity Simulator"
-        description={`Hourly auto-scaling model for "${workload.name}" using ${profile.label} (${effectiveCapacityPerInstance} eff. req/s per instance · 1h scale-up delay).`}
-        badge="1h Scale-Up Delay"
+        description={`Hourly auto-scaling model for "${workload.name}" using ${profile.label} (${formatIndianNumber(effectiveCapacityPerInstance)} eff. req/s per instance · ${SYSTEM_PARAMETERS.scaleUpDelayHours}h scale-up delay).`}
         actions={
           <>
             <Link
@@ -122,14 +128,14 @@ export function ElasticitySimulatorView() {
         <CardHeader>
           <CardTitle>Simulation Parameters</CardTitle>
           <CardDescription>
-            Adjust instance profile or hour-0 initialization to inspect scaling lag and SLA impact.
+            Adjust instance profile or hour-00:00 initialization to inspect scaling lag and SLA impact.
           </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:items-end">
           <FieldGroup
             id="sim-profile"
             label="Compute Unit Profile"
-            hint={`Auto-selected optimal tier for ${traffic.peakRps} req/s peak: ${autoProfile.label}.`}
+            hint={`Auto-selected optimal tier for ${formatIndianNumber(traffic.peakRps)} req/s peak: ${autoProfile.label}.`}
           >
             <Select
               id="sim-profile"
@@ -139,7 +145,8 @@ export function ElasticitySimulatorView() {
               <option value="auto">Auto Optimal ({autoProfile.label})</option>
               {SIMULATOR_PROFILES.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.label} ({p.capacityRps} req/s · ₹{p.hourlyPriceInr}/hr)
+                  {p.label} ({formatIndianNumber(p.capacityRps)} req/s · ₹
+                  {formatIndianNumber(p.hourlyPriceInr)}/hr)
                 </option>
               ))}
             </Select>
@@ -148,25 +155,29 @@ export function ElasticitySimulatorView() {
           <FieldGroup
             id="sim-start"
             label="Hour 00:00 Initial State"
-            hint="Cold start begins at minimum 1 instance; warm start pre-provisions hour 00:00 demand."
+            hint={`Cold start begins at minimum ${SYSTEM_PARAMETERS.minimumInstances} instance; warm start pre-provisions hour 00:00 demand.`}
           >
             <Select
               id="sim-start"
               value={warmStart ? "warm" : "cold"}
               onChange={(e) => setWarmStart(e.target.value === "warm")}
             >
-              <option value="cold">Cold Baseline (1 instance at 00:00)</option>
+              <option value="cold">
+                Cold Baseline ({SYSTEM_PARAMETERS.minimumInstances} instance at 00:00)
+              </option>
               <option value="warm">Pre-Warmed (Match 00:00 demand)</option>
             </Select>
           </FieldGroup>
 
           <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 px-4 py-2.5 text-xs text-[#475569]">
             <p className="font-semibold text-[#111827]">
-              Fixed Peak Baseline: {metrics.fixedInstances} instance(s)
+              Fixed Peak Baseline: {formatIndianNumber(metrics.fixedInstances)}{" "}
+              instance(s)
             </p>
             <p className="mt-0.5 tabular-nums">
-              {metrics.totalFixedInstanceHours} inst-hrs/day vs{" "}
-              {metrics.totalElasticInstanceHours} elastic inst-hrs/day
+              {formatIndianNumber(metrics.totalFixedInstanceHours)} inst-hrs/day
+              vs {formatIndianNumber(metrics.totalElasticInstanceHours)} elastic
+              inst-hrs/day
             </p>
           </div>
         </CardContent>
@@ -179,7 +190,7 @@ export function ElasticitySimulatorView() {
           label="Monthly Savings (Elastic)"
           value={formatInr(metrics.monthlySavingsInr)}
           icon={TrendingDown}
-          badge={<Badge variant="cyanDark">{metrics.savingsPct}% saved</Badge>}
+          badge={<Badge variant="primary">{metrics.savingsPct}% saved</Badge>}
           detail={`Daily: ${formatInr(metrics.dailyElasticCostInr)} elastic vs ${formatInr(metrics.dailyFixedCostInr)} fixed.`}
         />
         <MetricTile
@@ -191,31 +202,22 @@ export function ElasticitySimulatorView() {
         />
         <MetricTile
           label="SLA Breach Hours"
-          value={`${metrics.slaBreachHours} / 24h`}
+          value={`${metrics.slaBreachHours} / ${SYSTEM_PARAMETERS.hoursPerDay}h`}
           icon={metrics.slaBreachHours > 0 ? AlertTriangle : CheckCircle2}
           badge={
             <Badge variant={metrics.slaBreachHours > 0 ? "error" : "success"}>
               {metrics.slaBreachHours > 0 ? "Warm-up Lag" : "Zero Breaches"}
             </Badge>
           }
-          detail="Red dots on the chart mark hours where 1h delay caused shortfall."
+          detail={SLA_BREACH_EXPLANATION}
         />
         <MetricTile
-          label="30-Day Elastic Compute"
+          label={`${SYSTEM_PARAMETERS.daysPerMonth}-Day Elastic Compute`}
           value={formatInr(metrics.monthlyElasticCostInr)}
           icon={IndianRupee}
-          badge={<Badge variant="primary">{profile.label}</Badge>}
           detail={`Compared to ${formatInr(metrics.monthlyFixedCostInr)}/mo fixed peak provisioning.`}
         />
       </div>
-
-      {metrics.slaBreachHours > 0 ? (
-        <Alert variant="warning" title="1-Hour Scale-Up Delay Impact Detected">
-          During {metrics.slaBreachHours} hour(s), sudden request surges exceeded
-          the available 70%-utilization capacity while new instances requested at
-          hour t waited until hour t+1 to come online.
-        </Alert>
-      ) : null}
 
       {/* Dual Interactive Charts */}
       <div className="grid gap-6 lg:grid-cols-2">
@@ -223,7 +225,7 @@ export function ElasticitySimulatorView() {
           <CardHeader>
             <CardTitle>Required vs Available vs Fixed Instances</CardTitle>
             <CardDescription>
-              Red markers indicate SLA breach hours caused by the 1-hour provisioning delay.
+              Red markers indicate SLA Breach hours ({SLA_BREACH_EXPLANATION.toLowerCase()}) caused by the {SYSTEM_PARAMETERS.scaleUpDelayHours}-hour provisioning delay.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -233,9 +235,11 @@ export function ElasticitySimulatorView() {
 
         <Card>
           <CardHeader>
-            <CardTitle>24h Demand vs Available Effective Capacity</CardTitle>
+            <CardTitle>
+              {SYSTEM_PARAMETERS.hoursPerDay}h Demand vs Available Effective Capacity
+            </CardTitle>
             <CardDescription>
-              Comparison of incoming req/s against 70%-utilization available capacity.
+              Incoming req/s compared against {RATE_CARD_METRICS.targetUtilizationPct}%-utilization available capacity.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -244,78 +248,186 @@ export function ElasticitySimulatorView() {
         </Card>
       </div>
 
-      {/* Hourly Simulation Table */}
+      {/* All SLA Breach Hours Shown Clearly Above Collapsed Table */}
+      <Card>
+        <CardHeader>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <CardTitle>
+                SLA Breach Hours ({breachRows.length} of {SYSTEM_PARAMETERS.hoursPerDay}h)
+              </CardTitle>
+              <CardDescription className="mt-1">
+                SLA Breach: {SLA_BREACH_EXPLANATION}
+              </CardDescription>
+            </div>
+            <Badge variant={breachRows.length > 0 ? "error" : "success"}>
+              {breachRows.length > 0
+                ? `${breachRows.length} Breach Hour(s)`
+                : "No Breaches"}
+            </Badge>
+          </div>
+        </CardHeader>
+        <CardContent>
+          {breachRows.length === 0 ? (
+            <Alert variant="success" title="Full 24-hour capacity compliance">
+              Available instances meet or exceed required capacity at{" "}
+              {RATE_CARD_METRICS.targetUtilizationPct}% target utilization
+              during every hour.
+            </Alert>
+          ) : (
+            <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+              {breachRows.map((row) => (
+                <div
+                  key={row.hour}
+                  className="flex items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50/50 px-3.5 py-2.5 text-xs tabular-nums"
+                >
+                  <div>
+                    <p className="font-semibold text-red-950">{row.hourLabel}</p>
+                    <p className="text-red-800">
+                      Demand {formatIndianNumber(row.rps)} req/s
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <p className="font-semibold text-red-900">
+                      {row.availableInstances} avail / {row.requiredInstances} req
+                    </p>
+                    <p className="text-[11px] text-red-700">
+                      Queued +{row.scaleUpRequested} for{" "}
+                      {String((row.hour + 1) % 24).padStart(2, "0")}:00
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Hourly Simulation Table — Collapsed by Default */}
       <Card className="overflow-hidden">
         <CardHeader>
-          <CardTitle>Hourly Scaling Trace (00:00 – 23:00)</CardTitle>
-          <CardDescription>
-            Inspect per-hour demand, required vs available instances, delayed arrivals, utilization %, and SLA status.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="px-0 pb-0">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead>
-                <tr className="border-y border-slate-200 bg-slate-50 font-semibold text-[#64748B]">
-                  <th className="px-4 py-2.5">Hour</th>
-                  <th className="px-3 py-2.5 text-right">Demand</th>
-                  <th className="px-3 py-2.5 text-right">Required</th>
-                  <th className="px-3 py-2.5 text-right">Available</th>
-                  <th className="px-3 py-2.5 text-right">Fixed</th>
-                  <th className="px-3 py-2.5 text-right">Scale-Up Req</th>
-                  <th className="px-3 py-2.5 text-right">Delayed Arrived</th>
-                  <th className="px-3 py-2.5 text-right">Utilization</th>
-                  <th className="px-4 py-2.5 text-right">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 tabular-nums">
-                {hourly.map((row) => (
-                  <tr
-                    key={row.hour}
-                    className={cn(
-                      "hover:bg-slate-50/70",
-                      row.slaBreach && "bg-red-50/40"
-                    )}
-                  >
-                    <td className="px-4 py-2 font-mono font-semibold text-[#111827]">
-                      {row.hourLabel}
-                    </td>
-                    <td className="px-3 py-2 text-right font-mono text-[#111827]">
-                      {row.rps} req/s
-                    </td>
-                    <td className="px-3 py-2 text-right font-mono font-semibold text-[#2563EB]">
-                      {row.requiredInstances}
-                    </td>
-                    <td className="px-3 py-2 text-right font-mono font-semibold text-[#111827]">
-                      {row.availableInstances}
-                    </td>
-                    <td className="px-3 py-2 text-right font-mono text-[#64748B]">
-                      {row.fixedInstances}
-                    </td>
-                    <td className="px-3 py-2 text-right font-mono text-amber-700">
-                      {row.scaleUpRequested > 0 ? `+${row.scaleUpRequested}` : "—"}
-                    </td>
-                    <td className="px-3 py-2 text-right font-mono text-emerald-700">
-                      {row.delayedInstancesArrived > 0
-                        ? `+${row.delayedInstancesArrived}`
-                        : "—"}
-                    </td>
-                    <td className="px-3 py-2 text-right font-mono text-[#475569]">
-                      {row.utilizationPct}%
-                    </td>
-                    <td className="px-4 py-2 text-right">
-                      {row.slaBreach ? (
-                        <Badge variant="error">SLA Breach</Badge>
-                      ) : (
-                        <Badge variant="success">OK</Badge>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <CardTitle>
+                Hourly Scaling Trace (00:00 – 23:00)
+              </CardTitle>
+              <CardDescription>
+                Per-hour demand, required vs available instances, delayed arrivals, utilization %, and SLA Breach status.
+              </CardDescription>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              aria-expanded={showHourlyTable}
+              onClick={() => setShowHourlyTable((prev) => !prev)}
+            >
+              {showHourlyTable ? (
+                <ChevronUp className="h-3.5 w-3.5" />
+              ) : (
+                <ChevronDown className="h-3.5 w-3.5" />
+              )}
+              <span>
+                {showHourlyTable ? "Hide Hourly Table" : "Show Hourly Table (24h)"}
+              </span>
+            </Button>
           </div>
-        </CardContent>
+        </CardHeader>
+
+        {showHourlyTable ? (
+          <CardContent className="px-0 pb-0">
+            {/* Compact 390px mobile list */}
+            <div className="divide-y divide-slate-100 border-t border-slate-200 md:hidden">
+              {hourly.map((row) => (
+                <div
+                  key={row.hour}
+                  className={cn(
+                    "flex items-center justify-between gap-3 px-4 py-3 text-xs tabular-nums",
+                    row.slaBreach && "bg-red-50/40"
+                  )}
+                >
+                  <div>
+                    <p className="font-semibold text-[#111827]">
+                      {row.hourLabel} · {formatIndianNumber(row.rps)} req/s
+                    </p>
+                    <p className="mt-0.5 text-[#64748B]">
+                      Req {row.requiredInstances} · Avail {row.availableInstances} · Fixed {row.fixedInstances} · Util {row.utilizationPct}%
+                    </p>
+                  </div>
+                  <Badge variant={row.slaBreach ? "error" : "success"}>
+                    {row.slaBreach ? "SLA Breach" : "OK"}
+                  </Badge>
+                </div>
+              ))}
+            </div>
+
+            {/* Desktop table */}
+            <div className="hidden overflow-x-auto md:block">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="border-y border-slate-200 bg-slate-50 font-semibold text-[#64748B]">
+                    <th className="px-4 py-2.5">Hour</th>
+                    <th className="px-3 py-2.5 text-right">Demand</th>
+                    <th className="px-3 py-2.5 text-right">Required</th>
+                    <th className="px-3 py-2.5 text-right">Available</th>
+                    <th className="px-3 py-2.5 text-right">Fixed</th>
+                    <th className="px-3 py-2.5 text-right">Scale-Up Req</th>
+                    <th className="px-3 py-2.5 text-right">Delayed Arrived</th>
+                    <th className="px-3 py-2.5 text-right">Utilization</th>
+                    <th className="px-4 py-2.5 text-right">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 tabular-nums">
+                  {hourly.map((row) => (
+                    <tr
+                      key={row.hour}
+                      className={cn(
+                        "hover:bg-slate-50/70",
+                        row.slaBreach && "bg-red-50/40"
+                      )}
+                    >
+                      <td className="px-4 py-2 font-semibold text-[#111827]">
+                        {row.hourLabel}
+                      </td>
+                      <td className="px-3 py-2 text-right text-[#111827]">
+                        {formatIndianNumber(row.rps)} req/s
+                      </td>
+                      <td className="px-3 py-2 text-right font-semibold text-[#2563EB]">
+                        {row.requiredInstances}
+                      </td>
+                      <td className="px-3 py-2 text-right font-semibold text-[#111827]">
+                        {row.availableInstances}
+                      </td>
+                      <td className="px-3 py-2 text-right text-[#64748B]">
+                        {row.fixedInstances}
+                      </td>
+                      <td className="px-3 py-2 text-right text-amber-700">
+                        {row.scaleUpRequested > 0
+                          ? `+${row.scaleUpRequested}`
+                          : "—"}
+                      </td>
+                      <td className="px-3 py-2 text-right text-emerald-700">
+                        {row.delayedInstancesArrived > 0
+                          ? `+${row.delayedInstancesArrived}`
+                          : "—"}
+                      </td>
+                      <td className="px-3 py-2 text-right text-[#475569]">
+                        {row.utilizationPct}%
+                      </td>
+                      <td className="px-4 py-2 text-right">
+                        {row.slaBreach ? (
+                          <Badge variant="error">SLA Breach</Badge>
+                        ) : (
+                          <Badge variant="success">OK</Badge>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </CardContent>
+        ) : null}
       </Card>
 
       {/* Simulator Assumptions */}

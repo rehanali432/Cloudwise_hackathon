@@ -15,6 +15,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { formatInr } from "@/lib/cost-engine";
+import { formatIndianNumber } from "@/lib/utils";
 import { useWorkload } from "@/components/providers/workload-provider";
 import { PageHeader } from "@/components/layout/page-header";
 import {
@@ -29,6 +30,7 @@ import {
   CardHeader,
   CardTitle,
   CardSkeleton,
+  Input,
   StateBlock,
 } from "@/components/ui";
 
@@ -40,6 +42,7 @@ export function ScenariosListView() {
   const [loading, setLoading] = useState(true);
   const [errorInfo, setErrorInfo] = useState(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
+  const [adminKey, setAdminKey] = useState("");
   const [deletingId, setDeletingId] = useState(null);
   const [copiedId, setCopiedId] = useState(null);
 
@@ -51,7 +54,9 @@ export function ScenariosListView() {
         return {
           scenarios: [],
           errorInfo: {
-            message: payload?.error || "Unable to load saved scenarios.",
+            message:
+              payload?.error ||
+              "Unable to load saved scenarios. Check database configuration on /about and click Retry.",
             code: payload?.code || "FETCH_ERROR",
           },
         };
@@ -61,7 +66,8 @@ export function ScenariosListView() {
       return {
         scenarios: [],
         errorInfo: {
-          message: "Network failure while connecting to the scenarios API.",
+          message:
+            "Network failure while connecting to the scenarios API. Check your internet connection or local server and click Retry Connection.",
           code: "NETWORK_ERROR",
         },
       };
@@ -92,23 +98,31 @@ export function ScenariosListView() {
 
   async function handleDelete(id) {
     setDeletingId(id);
+    setErrorInfo(null);
     try {
       const response = await fetch(`/api/scenarios/${id}`, {
         method: "DELETE",
+        headers: {
+          "x-admin-key": adminKey.trim(),
+        },
       });
       const payload = await response.json();
       if (!response.ok) {
         setErrorInfo({
-          message: payload?.error || "Failed to delete scenario.",
+          message:
+            payload?.error ||
+            "Failed to delete scenario. Verify your admin key matches CLOUDWISE_ADMIN_API_KEY and try again.",
           code: payload?.code || "DELETE_ERROR",
         });
         return;
       }
       setScenarios((prev) => prev.filter((item) => item.id !== id));
       setConfirmDeleteId(null);
+      setAdminKey("");
     } catch {
       setErrorInfo({
-        message: "Network error while deleting scenario.",
+        message:
+          "Network error while deleting scenario. Check your connection and try again.",
         code: "NETWORK_ERROR",
       });
     } finally {
@@ -240,8 +254,9 @@ export function ScenariosListView() {
                     <div className="min-w-0">
                       <CardTitle className="truncate">{workload.name}</CardTitle>
                       <CardDescription className="mt-1">
-                        {workload.users.toLocaleString("en-IN")} users · Peak{" "}
-                        {summary.peakRps} req/s · {workload.storageGb} GB
+                        {formatIndianNumber(workload.users)} users · Peak{" "}
+                        {formatIndianNumber(summary.peakRps)} req/s ·{" "}
+                        {formatIndianNumber(workload.storageGb)} GB
                       </CardDescription>
                     </div>
                     <Badge variant="primary" className="shrink-0">
@@ -250,23 +265,34 @@ export function ScenariosListView() {
                   </div>
                 </CardHeader>
 
-                <CardContent className="flex-1 space-y-3">
-                  <div className="flex flex-wrap gap-1.5">
-                    <Badge variant="outline">
-                      {summary.recommendedDeploymentModel}
-                    </Badge>
-                    <Badge variant="success">
-                      Cheapest: {summary.cheapestOptionName} (
-                      {formatInr(summary.cheapestMonthlyCostInr)}/mo)
-                    </Badge>
-                    <Badge
-                      variant={
-                        summary.slaBreachHours > 0 ? "warning" : "default"
-                      }
-                    >
-                      SLA Breaches: {summary.slaBreachHours}h
-                    </Badge>
-                  </div>
+                <CardContent className="flex-1 space-y-2.5">
+                  <dl className="grid grid-cols-2 gap-2 rounded-lg bg-slate-50 px-3 py-2.5 text-xs tabular-nums">
+                    <div>
+                      <dt className="text-[#64748B]">Deployment</dt>
+                      <dd className="font-medium text-[#111827]">
+                        {summary.recommendedDeploymentModel}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-[#64748B]">SLA Breach</dt>
+                      <dd className="font-medium text-[#111827]">
+                        {summary.slaBreachHours}h / 24h
+                      </dd>
+                    </div>
+                    <div className="col-span-2 border-t border-slate-200/80 pt-1.5">
+                      <dt className="text-[#64748B]">
+                        Cheapest (5 standard models)
+                      </dt>
+                      <dd className="font-semibold text-[#111827]">
+                        {summary.cheapestOptionName} ·{" "}
+                        {formatInr(summary.cheapestMonthlyCostInr)}/mo
+                        {workload.dataResidency === "on-campus" &&
+                        summary.cheapestOptionName !== "On-premise"
+                          ? " (reference only)"
+                          : ""}
+                      </dd>
+                    </div>
+                  </dl>
 
                   {workload.notes ? (
                     <p className="line-clamp-2 text-xs leading-relaxed text-[#64748B]">
@@ -312,29 +338,45 @@ export function ScenariosListView() {
                   </div>
 
                   {isConfirming ? (
-                    <div className="flex items-center gap-1.5">
-                      <Button
-                        variant="danger"
-                        size="sm"
-                        disabled={deletingId === scenario.id}
-                        onClick={() => handleDelete(scenario.id)}
-                      >
-                        {deletingId === scenario.id ? "Deleting..." : "Confirm"}
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => setConfirmDeleteId(null)}
-                      >
-                        Cancel
-                      </Button>
+                    <div className="flex w-full flex-col gap-2 pt-1 sm:w-auto sm:flex-row sm:items-center">
+                      <Input
+                        type="password"
+                        value={adminKey}
+                        onChange={(e) => setAdminKey(e.target.value)}
+                        placeholder="Admin key"
+                        aria-label="Admin key to delete scenario"
+                        className="h-8 w-full text-xs sm:w-36"
+                      />
+                      <div className="flex items-center gap-1.5">
+                        <Button
+                          variant="danger"
+                          size="sm"
+                          disabled={deletingId === scenario.id}
+                          onClick={() => handleDelete(scenario.id)}
+                        >
+                          {deletingId === scenario.id ? "Deleting..." : "Confirm"}
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => {
+                            setConfirmDeleteId(null);
+                            setAdminKey("");
+                          }}
+                        >
+                          Cancel
+                        </Button>
+                      </div>
                     </div>
                   ) : (
                     <Button
                       variant="ghost"
                       size="sm"
                       aria-label={`Delete ${workload.name}`}
-                      onClick={() => setConfirmDeleteId(scenario.id)}
+                      onClick={() => {
+                        setConfirmDeleteId(scenario.id);
+                        setAdminKey("");
+                      }}
                     >
                       <Trash2 className="h-3.5 w-3.5 text-red-600" />
                     </Button>

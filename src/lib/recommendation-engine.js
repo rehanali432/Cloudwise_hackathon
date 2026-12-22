@@ -1,3 +1,11 @@
+import {
+  ON_PREMISE_PRICING,
+  PAAS_PRICING,
+  RATE_CARD_METRICS,
+  RESERVED_IAAS_POLICY,
+  SAAS_PRICING,
+  SYSTEM_PARAMETERS,
+} from "./rate-card.js";
 import { summarizeTraffic, validateWorkload } from "./workload.js";
 
 /**
@@ -14,7 +22,7 @@ export const SERVICE_MODEL_RULES = [
     advantages: [
       "Full OS, kernel, networking, and runtime customization.",
       "Supports legacy dependencies or specialized system packages.",
-      "Flexible choice between On-Demand and 40%-discounted Reserved VMs.",
+      `Flexible choice between On-Demand and ${RATE_CARD_METRICS.reservedDiscountPct}%-discounted Reserved VMs.`,
     ],
     disadvantages: [
       "Team owns OS patching, security hardening, and runtime upgrades.",
@@ -32,7 +40,7 @@ export const SERVICE_MODEL_RULES = [
     priority: 2,
     advantages: [
       "Zero server, runtime, or application maintenance overhead.",
-      "Predictable per-user monthly pricing (₹150/user/month) with unlimited capacity.",
+      `Predictable per-user monthly pricing (₹${SAAS_PRICING.monthlyPerUserInr}/user/month) with unlimited capacity.`,
       "Immediate onboarding without engineering deployment cycles.",
     ],
     disadvantages: [
@@ -51,7 +59,7 @@ export const SERVICE_MODEL_RULES = [
     priority: 3,
     advantages: [
       "Deploy application code directly without managing VMs or OS patches.",
-      "Granular single-instance scaling (150 req/s capacity at ₹6/hr per instance).",
+      `Granular single-instance scaling (${PAAS_PRICING.capacityRps} req/s capacity at ₹${PAAS_PRICING.hourlyPriceInr}/hr per instance).`,
       "Faster developer velocity for modern web APIs and student/enterprise portals.",
     ],
     disadvantages: [
@@ -96,7 +104,7 @@ export const DEPLOYMENT_MODEL_RULES = [
       "Predictable long-term baseline cost once hardware is amortized.",
     ],
     disadvantages: [
-      "High upfront capital outlay (₹240,000 initial VM Large capex).",
+      `High upfront capital outlay (₹${ON_PREMISE_PRICING.initialCapexInr.toLocaleString("en-IN")} initial VM Large capex per server).`,
       "Limited burst capacity beyond on-premise hardware headroom.",
     ],
     whenMoreAppropriate:
@@ -153,7 +161,7 @@ export function recommendServiceModel(workload) {
   const traffic = summarizeTraffic(workload.hourlyTraffic);
   const reasons = [];
   const assumptions = [
-    "Capacity recommendations assume a 70% target utilization threshold and at least 1 active instance.",
+    `Capacity recommendations assume a ${RATE_CARD_METRICS.targetUtilizationPct}% target utilization threshold and at least ${SYSTEM_PARAMETERS.minimumInstances} active instance.`,
   ];
 
   let selectedModel = "PaaS";
@@ -196,7 +204,7 @@ export function recommendServiceModel(workload) {
       "You are building/deploying a custom application without needing low-level OS administration."
     );
     reasons.push(
-      `PaaS scales smoothly in 1-instance steps (150 req/s nominal per instance) around your ${traffic.peakRps} req/s peak.`
+      `PaaS scales smoothly in ${PAAS_PRICING.stepIncrement}-instance steps (${PAAS_PRICING.capacityRps} req/s nominal per instance) around your ${traffic.peakRps} req/s peak.`
     );
   }
 
@@ -272,7 +280,7 @@ export function recommendDeploymentModel(workload) {
       "Private Cloud keeps sensitive institutional records inside dedicated local infrastructure."
     );
     assumptions.push(
-      "Assumes institutional capacity can accommodate peak load or handle 1-hour provisioning limits."
+      `Assumes institutional capacity can accommodate peak load or handle ${SYSTEM_PARAMETERS.scaleUpDelayHours}-hour provisioning limits.`
     );
   } else if (workload.dataResidency === "hybrid-split") {
     selectedModel = "Hybrid Cloud";

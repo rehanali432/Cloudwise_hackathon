@@ -94,7 +94,13 @@ test("getSupabaseServerClient requires SUPABASE_SERVICE_ROLE_KEY and refuses ano
   }
 });
 
-test("no client component or NEXT_PUBLIC variable leaks SUPABASE_SERVICE_ROLE_KEY", () => {
+test("no client component or NEXT_PUBLIC variable leaks SUPABASE_SERVICE_ROLE_KEY or CLOUDWISE_ADMIN_API_KEY", () => {
+  const envExample = fs.readFileSync(
+    path.resolve(process.cwd(), ".env.example"),
+    "utf8"
+  );
+  assert.equal(envExample.includes("CLOUDWISE_ADMIN_API_KEY="), true);
+
   const srcFiles = collectSourceFiles(path.resolve(process.cwd(), "src"));
   for (const file of srcFiles) {
     const content = fs.readFileSync(file, "utf8");
@@ -102,6 +108,11 @@ test("no client component or NEXT_PUBLIC variable leaks SUPABASE_SERVICE_ROLE_KE
       content.includes("NEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY"),
       false,
       `Disallowed public service role env in ${file}`
+    );
+    assert.equal(
+      content.includes("NEXT_PUBLIC_CLOUDWISE_ADMIN_API_KEY"),
+      false,
+      `Disallowed public admin key env in ${file}`
     );
     const isClientComponent = /^["']use client["'];?/m.test(content);
     if (isClientComponent) {
@@ -111,9 +122,19 @@ test("no client component or NEXT_PUBLIC variable leaks SUPABASE_SERVICE_ROLE_KE
         `Client component ${file} must not import server Supabase client`
       );
       assert.equal(
+        content.includes("@/lib/admin-auth") || content.includes("lib/admin-auth"),
+        false,
+        `Client component ${file} must not import server admin auth`
+      );
+      assert.equal(
         content.includes("process.env.SUPABASE_SERVICE_ROLE_KEY"),
         false,
         `Client component ${file} must not reference SUPABASE_SERVICE_ROLE_KEY`
+      );
+      assert.equal(
+        content.includes("process.env.CLOUDWISE_ADMIN_API_KEY"),
+        false,
+        `Client component ${file} must not reference CLOUDWISE_ADMIN_API_KEY`
       );
     }
   }

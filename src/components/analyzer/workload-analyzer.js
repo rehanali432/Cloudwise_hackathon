@@ -11,7 +11,8 @@ import {
   RotateCcw,
   Sparkles,
 } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn, formatIndianNumber } from "@/lib/utils";
+import { ANCILLARY_RATES, SAAS_PRICING } from "@/lib/rate-card";
 import {
   formatHourLabel,
   getDefaultWorkload,
@@ -200,9 +201,10 @@ export function WorkloadAnalyzer() {
           {/* Left Form & Editor Column */}
           <div className="space-y-6 lg:col-span-8">
             {hasAnyError ? (
-              <Alert variant="error" title="Please resolve input issues">
-                Review the highlighted fields below before generating advisory
-                results.
+              <Alert variant="error" title="Input validation failed">
+                {Object.values(validationState.errors).join(" ")} Correct the
+                highlighted fields below and click &ldquo;Analyze &amp; Prepare
+                Results&rdquo; again.
               </Alert>
             ) : null}
 
@@ -247,7 +249,7 @@ export function WorkloadAnalyzer() {
                           : "border-slate-200 bg-slate-50/50 hover:border-slate-300 hover:bg-white"
                       )}
                     >
-                      <span className="font-mono text-[10px] font-semibold tracking-wider text-[#2563EB] uppercase">
+                      <span className="text-xs font-medium text-[#2563EB]">
                         {tpl.category}
                       </span>
                       <span className="mt-1 text-sm font-semibold text-[#111827]">
@@ -293,7 +295,7 @@ export function WorkloadAnalyzer() {
                     id="workload-users"
                     label="Number of Users"
                     required
-                    hint="Drives per-user SaaS billing (₹150/user/month)."
+                    hint={`Drives per-user SaaS billing (₹${SAAS_PRICING.monthlyPerUserInr}/user/month).`}
                     error={validationState.errors.users}
                   >
                     <Input
@@ -317,7 +319,7 @@ export function WorkloadAnalyzer() {
                     id="workload-storage"
                     label="Storage Requirement (GB)"
                     required
-                    hint="Billed at ₹2 per GB per month across models."
+                    hint={`Billed at ₹${ANCILLARY_RATES.storagePerGbMonthlyInr} per GB per month across models.`}
                     error={validationState.errors.storageGb}
                   >
                     <Input
@@ -341,7 +343,7 @@ export function WorkloadAnalyzer() {
                     id="workload-transfer"
                     label="Monthly Data Out (GB)"
                     required
-                    hint="Outbound bandwidth billed at ₹5 per GB."
+                    hint={`Outbound bandwidth billed at ₹${ANCILLARY_RATES.dataTransferPerGbInr} per GB.`}
                     error={validationState.errors.dataTransferOutGb}
                   >
                     <Input
@@ -365,7 +367,7 @@ export function WorkloadAnalyzer() {
                 <FieldGroup
                   id="workload-notes"
                   label="Architecture Context (Optional)"
-                  hint="Useful notes for viva explanation or shared scenario links."
+                  hint="Optional context shown on saved and shared scenario pages."
                 >
                   <Textarea
                     id="workload-notes"
@@ -579,64 +581,62 @@ export function WorkloadAnalyzer() {
                 <dl className="divide-y divide-white/10 text-xs">
                   <div className="flex items-center justify-between py-2 first:pt-0">
                     <dt className="text-slate-400">Peak Demand</dt>
-                    <dd className="font-mono font-semibold tabular-nums text-white">
-                      {trafficSummary.peakRps} req/s @{" "}
+                    <dd className="font-semibold tabular-nums text-white">
+                      {formatIndianNumber(trafficSummary.peakRps)} req/s @{" "}
                       {formatHourLabel(trafficSummary.peakHour)}
                     </dd>
                   </div>
                   <div className="flex items-center justify-between py-2">
                     <dt className="text-slate-400">24h Average</dt>
-                    <dd className="font-mono font-semibold tabular-nums text-slate-200">
-                      {trafficSummary.averageRps.toFixed(1)} req/s
+                    <dd className="font-semibold tabular-nums text-slate-200">
+                      {formatIndianNumber(trafficSummary.averageRps, 1)} req/s
                     </dd>
                   </div>
                   <div className="flex items-center justify-between py-2">
                     <dt className="text-slate-400">Burst Ratio (Peak/Avg)</dt>
-                    <dd className="font-mono font-semibold tabular-nums text-[#22D3EE]">
+                    <dd className="font-semibold tabular-nums text-[#93C5FD]">
                       {trafficSummary.peakToAverageRatio.toFixed(2)}×
                     </dd>
                   </div>
                   <div className="flex items-center justify-between py-2">
                     <dt className="text-slate-400">Active Users</dt>
-                    <dd className="font-mono font-semibold tabular-nums text-white">
-                      {Number.isFinite(Number(form.users)) ? form.users : "—"}
+                    <dd className="font-semibold tabular-nums text-white">
+                      {Number.isFinite(Number(form.users))
+                        ? formatIndianNumber(form.users)
+                        : "—"}
                     </dd>
                   </div>
                   <div className="flex items-center justify-between py-2">
                     <dt className="text-slate-400">Storage / Transfer Out</dt>
-                    <dd className="font-mono font-semibold tabular-nums text-slate-200">
+                    <dd className="font-semibold tabular-nums text-slate-200">
                       {Number.isFinite(Number(form.storageGb))
-                        ? form.storageGb
+                        ? formatIndianNumber(form.storageGb)
                         : "—"}{" "}
                       GB /{" "}
                       {Number.isFinite(Number(form.dataTransferOutGb))
-                        ? form.dataTransferOutGb
+                        ? formatIndianNumber(form.dataTransferOutGb)
                         : "—"}{" "}
                       GB
                     </dd>
                   </div>
+                  <div className="flex items-center justify-between py-2">
+                    <dt className="text-slate-400">Scope &amp; Residency</dt>
+                    <dd className="text-right font-medium text-slate-200">
+                      {form.applicationMode === "ready-made"
+                        ? "Ready-Made"
+                        : "Custom"}{" "}
+                      · {form.osControlRequired ? "OS Control" : "Managed"} ·{" "}
+                      {form.dataResidency === "on-campus"
+                        ? "On-Campus"
+                        : form.dataResidency === "hybrid-split"
+                          ? "Hybrid"
+                          : "Public"}
+                      {form.institutionScope === "multi-institution"
+                        ? " · Shared"
+                        : ""}
+                    </dd>
+                  </div>
                 </dl>
-
-                <div className="flex flex-wrap gap-1.5 pt-1">
-                  <Badge variant="navy">
-                    {form.applicationMode === "ready-made"
-                      ? "Ready-Made Software"
-                      : "Custom App"}
-                  </Badge>
-                  <Badge variant="navy">
-                    {form.osControlRequired ? "OS Control" : "No OS Lock"}
-                  </Badge>
-                  <Badge variant="navy">
-                    {form.dataResidency === "on-campus"
-                      ? "On-Campus Only"
-                      : form.dataResidency === "hybrid-split"
-                        ? "Hybrid Split"
-                        : "Public Allowed"}
-                  </Badge>
-                  {form.institutionScope === "multi-institution" ? (
-                    <Badge variant="cyanDark">Multi-Institution</Badge>
-                  ) : null}
-                </div>
 
                 <Button type="submit" size="lg" className="w-full">
                   <Sparkles className="h-4 w-4" />

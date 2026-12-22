@@ -8,8 +8,8 @@ import {
 import { parseNaturalLanguageWorkload } from "../src/lib/nl-workload-parser.js";
 import { getDefaultWorkload } from "../src/lib/workload.js";
 
-test("calculateBreakEvenAnalysis builds 37 cumulative monthly points and finds break-even", () => {
-  // High-demand workload (>20k/mo cloud) should break even against ₹240k + ₹3k/mo within 36 months
+test("calculateBreakEvenAnalysis builds 37 cumulative monthly points and scales on-premise servers", () => {
+  // 500 req/s -> ceil(500 / (400 * 0.7)) = 2 On-premise servers (₹480,000 initial capex)
   const highLoad = {
     ...getDefaultWorkload(),
     users: 2000,
@@ -19,7 +19,10 @@ test("calculateBreakEvenAnalysis builds 37 cumulative monthly points and finds b
   };
   const be = calculateBreakEvenAnalysis(highLoad);
   assert.equal(be.months.length, 37);
-  assert.equal(be.months[0].onPremCumulativeInr, 240000);
+  assert.equal(be.onPremServers, 2);
+  assert.equal(be.onPremInitialCapexInr, 480000);
+  assert.equal(be.onPremMonthlyUpkeepInr, 6000);
+  assert.equal(be.months[0].onPremCumulativeInr, 480000);
   assert.equal(be.breakEvenMonthRecommended !== null, true);
   assert.equal(be.breakEvenMonthRecommended <= 36, true);
 });

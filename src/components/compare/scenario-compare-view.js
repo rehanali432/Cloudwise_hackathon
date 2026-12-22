@@ -19,7 +19,10 @@ import {
 } from "lucide-react";
 import { CLOUDWISE_COLORS } from "@/lib/design-tokens";
 import { formatInr } from "@/lib/cost-engine";
+import { SYSTEM_PARAMETERS } from "@/lib/rate-card";
 import { compareScenarios } from "@/lib/scenario-compare";
+import { useCompactViewport } from "@/lib/use-compact-viewport";
+import { formatCompactInr, formatIndianNumber } from "@/lib/utils";
 import { PageHeader } from "@/components/layout/page-header";
 import {
   Badge,
@@ -49,7 +52,7 @@ function CompareTooltip({ active, payload, label }) {
             className="flex items-center justify-between gap-4 text-[#475569]"
           >
             <span>{item.name}:</span>
-            <span className="font-mono font-semibold text-[#111827]">
+            <span className="font-semibold text-[#111827]">
               {formatInr(item.value)}
             </span>
           </p>
@@ -59,7 +62,16 @@ function CompareTooltip({ active, payload, label }) {
   );
 }
 
+const COMPACT_COMPARE_LABELS = {
+  "On-demand IaaS": "On-Dmd",
+  "Reserved IaaS": "Reserved",
+  PaaS: "PaaS",
+  SaaS: "SaaS",
+  "On-premise": "On-Prem",
+};
+
 export function ScenarioCompareView() {
+  const isCompact = useCompactViewport();
   const [scenarios, setScenarios] = useState([]);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState("");
@@ -73,14 +85,17 @@ export function ScenarioCompareView() {
       if (!response.ok) {
         return {
           list: [],
-          errorMsg: payload?.error || "Unable to load saved scenarios.",
+          errorMsg:
+            payload?.error ||
+            "Unable to load saved scenarios from the database. Check database status on /about and click Retry.",
         };
       }
       return { list: payload.scenarios || [], errorMsg: "" };
     } catch {
       return {
         list: [],
-        errorMsg: "Network error while connecting to the scenarios API.",
+        errorMsg:
+          "Network error while connecting to the scenarios API. Check your internet connection or local server and click Retry.",
       };
     }
   }, []);
@@ -214,7 +229,7 @@ export function ScenarioCompareView() {
                     >
                       {scenarios.map((s) => (
                         <option key={s.id} value={s.id}>
-                          {s.workload.name} ({s.workload.users} users)
+                          {s.workload.name} ({formatIndianNumber(s.workload.users)} users)
                         </option>
                       ))}
                     </Select>
@@ -227,7 +242,7 @@ export function ScenarioCompareView() {
                     >
                       {scenarios.map((s) => (
                         <option key={s.id} value={s.id}>
-                          {s.workload.name} ({s.workload.users} users)
+                          {s.workload.name} ({formatIndianNumber(s.workload.users)} users)
                         </option>
                       ))}
                     </Select>
@@ -239,13 +254,14 @@ export function ScenarioCompareView() {
               <div className="grid gap-4 sm:grid-cols-3">
                 <MetricTile
                   tone="navy"
-                  label="Cheapest Monthly Delta (B - A)"
+                  label="Cheapest Delta (5 Standard Models, B - A)"
                   value={`${comparison.summary.cheapestDeltaInr >= 0 ? "+" : ""}${formatInr(comparison.summary.cheapestDeltaInr)}`}
                   badge={
-                    <Badge variant="cyanDark">
+                    <Badge variant="primary">
                       Lower: {comparison.summary.lowerCheapestScenario}
                     </Badge>
                   }
+                  detail="Compares only the 5 standard models; separate Mixed Base + Burst can cost less."
                 />
                 <MetricTile
                   label="Recommended Cost Delta"
@@ -271,9 +287,9 @@ export function ScenarioCompareView() {
               {/* Cost Chart */}
               <Card>
                 <CardHeader>
-                  <CardTitle>Monthly Cost Comparison Across Models</CardTitle>
+                  <CardTitle>Monthly Cost Comparison Across 5 Standard Models</CardTitle>
                   <CardDescription>
-                    Grouped comparison of total 720-hour monthly spend for Scenario A vs Scenario B.
+                    Grouped comparison of total {SYSTEM_PARAMETERS.hoursPerMonth}-hour monthly spend for Scenario A vs Scenario B (public-cloud figures are reference only for scenarios with on-campus residency).
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
@@ -281,7 +297,7 @@ export function ScenarioCompareView() {
                     <ResponsiveContainer width="100%" height="100%">
                       <BarChart
                         data={chartData}
-                        margin={{ top: 12, right: 12, left: 4, bottom: 4 }}
+                        margin={{ top: 12, right: 8, left: 0, bottom: 8 }}
                       >
                         <CartesianGrid
                           strokeDasharray="3 3"
@@ -290,23 +306,29 @@ export function ScenarioCompareView() {
                         />
                         <XAxis
                           dataKey="model"
-                          tick={{ fontSize: 11, fill: "#475569" }}
+                          interval={0}
+                          tick={{ fontSize: isCompact ? 10 : 11, fill: "#475569" }}
                           tickLine={false}
+                          tickMargin={6}
                           axisLine={{ stroke: "#E2E8F0" }}
-                        />
-                        <YAxis
-                          tick={{ fontSize: 11, fill: "#64748B" }}
-                          tickLine={false}
-                          axisLine={false}
-                          tickFormatter={(v) =>
-                            v >= 1000 ? `₹${Math.round(v / 1000)}k` : `₹${v}`
+                          tickFormatter={(name) =>
+                            isCompact
+                              ? COMPACT_COMPARE_LABELS[name] || name
+                              : name
                           }
                         />
+                        <YAxis
+                          width={isCompact ? 50 : 58}
+                          tick={{ fontSize: 10, fill: "#64748B" }}
+                          tickLine={false}
+                          axisLine={false}
+                          tickFormatter={formatCompactInr}
+                        />
                         <Tooltip content={<CompareTooltip />} />
-                        <Legend wrapperStyle={{ fontSize: "12px" }} />
+                        <Legend wrapperStyle={{ fontSize: "12px", paddingTop: "6px" }} />
                         <Bar
                           dataKey={scenarioA.workload.name}
-                          fill={CLOUDWISE_COLORS.brand.electricBlue}
+                          fill={CLOUDWISE_COLORS.brand.electricBlueAction}
                           radius={[4, 4, 0, 0]}
                           isAnimationActive={false}
                         />
@@ -322,13 +344,27 @@ export function ScenarioCompareView() {
                 </CardContent>
               </Card>
 
-              {/* Side-by-side Metrics Matrix */}
+              {/* Side-by-side Metrics Matrix (Mobile stacked + Desktop table) */}
               <Card className="overflow-hidden">
                 <CardHeader>
                   <CardTitle>Side-by-Side Attribute Matrix</CardTitle>
                 </CardHeader>
                 <CardContent className="px-0 pb-0">
-                  <div className="overflow-x-auto">
+                  <div className="divide-y divide-slate-100 border-t border-slate-200 md:hidden">
+                    {comparison.workloadDiffs.map((row) => (
+                      <div key={row.label} className="space-y-1.5 px-4 py-3 text-xs tabular-nums">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-semibold text-[#111827]">{row.label}</span>
+                          <span className="font-semibold text-[#2563EB]">{row.delta}</span>
+                        </div>
+                        <div className="grid grid-cols-2 gap-2 text-[#475569]">
+                          <p className="truncate">A: {row.a}</p>
+                          <p className="truncate text-right">B: {row.b}</p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="hidden overflow-x-auto md:block">
                     <table className="w-full text-left text-sm">
                       <thead>
                         <tr className="border-y border-slate-200 bg-slate-50 text-xs font-semibold text-[#64748B]">
@@ -344,13 +380,13 @@ export function ScenarioCompareView() {
                             <td className="px-5 py-3 font-medium text-[#111827]">
                               {row.label}
                             </td>
-                            <td className="px-4 py-3 font-mono text-xs text-[#475569]">
+                            <td className="px-4 py-3 text-xs text-[#475569]">
                               {row.a}
                             </td>
-                            <td className="px-4 py-3 font-mono text-xs text-[#475569]">
+                            <td className="px-4 py-3 text-xs text-[#475569]">
                               {row.b}
                             </td>
-                            <td className="px-5 py-3 text-right font-mono text-xs font-semibold text-[#2563EB]">
+                            <td className="px-5 py-3 text-right text-xs font-semibold text-[#2563EB]">
                               {row.delta}
                             </td>
                           </tr>

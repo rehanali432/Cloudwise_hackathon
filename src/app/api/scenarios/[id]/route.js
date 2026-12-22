@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { assertAdminAuthorized } from "@/lib/admin-auth";
 import {
   deleteScenario,
   getScenarioById,
@@ -20,7 +21,8 @@ function handleError(error) {
 
   return NextResponse.json(
     {
-      error: "Unexpected server error while processing scenario.",
+      error:
+        "Unexpected server error while processing scenario. Retry in a moment or verify database settings on /about.",
       code: "INTERNAL_ERROR",
     },
     { status: 500 }
@@ -38,12 +40,22 @@ export async function GET(_request, context) {
 }
 
 export async function PATCH(request, context) {
+  try {
+    assertAdminAuthorized(request);
+  } catch (error) {
+    return handleError(error);
+  }
+
   let body;
   try {
     body = await request.json();
   } catch {
     return NextResponse.json(
-      { error: "Request body must be valid JSON.", code: "INVALID_JSON" },
+      {
+        error:
+          "Invalid JSON in request body. Send a valid JSON workload object matching the schema in README and retry.",
+        code: "INVALID_JSON",
+      },
       { status: 400 }
     );
   }
@@ -57,8 +69,9 @@ export async function PATCH(request, context) {
   }
 }
 
-export async function DELETE(_request, context) {
+export async function DELETE(request, context) {
   try {
+    assertAdminAuthorized(request);
     const { id } = await context.params;
     const result = await deleteScenario(id);
     return NextResponse.json(result);

@@ -17,10 +17,12 @@ import {
   IAAS_INSTANCES,
   ON_PREMISE_PRICING,
   PAAS_PRICING,
+  RATE_CARD_METRICS,
   RESERVED_IAAS_POLICY,
   SAAS_PRICING,
   SYSTEM_PARAMETERS,
 } from "@/lib/rate-card";
+import { formatIndianNumber } from "@/lib/utils";
 import {
   Badge,
   buttonVariants,
@@ -54,7 +56,7 @@ const WORKFLOW_STEPS = [
     step: "03",
     title: "30-Day Cost Comparison",
     description:
-      "Compare On-demand IaaS, Reserved IaaS, PaaS, SaaS, and amortized On-premise across 720 hours with storage and transfer.",
+      `Compare On-demand IaaS, Reserved IaaS, PaaS, SaaS, and amortized On-premise across ${SYSTEM_PARAMETERS.hoursPerMonth} hours with storage and transfer.`,
     href: "/costs",
     cta: "Compare Costs",
     Icon: IndianRupee,
@@ -63,7 +65,7 @@ const WORKFLOW_STEPS = [
     step: "04",
     title: "24h Elasticity Simulation",
     description:
-      "Simulate hourly scaling under 70% target utilization and the 1-hour warm-up delay to quantify SLA breach hours and waste savings.",
+      `Simulate hourly scaling under ${RATE_CARD_METRICS.targetUtilizationPct}% target utilization and the ${SYSTEM_PARAMETERS.scaleUpDelayHours}-hour warm-up delay to quantify SLA Breach hours and waste savings.`,
     href: "/simulator",
     cta: "Launch Simulator",
     Icon: Activity,
@@ -89,13 +91,10 @@ export function LandingPage() {
       <section className="overflow-hidden rounded-2xl border border-slate-800 bg-[#0B1020] p-6 text-white shadow-sm sm:p-10 lg:p-12">
         <div className="grid gap-10 lg:grid-cols-12 lg:items-center">
           <div className="space-y-5 lg:col-span-7">
-            <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2">
               <Badge variant="cyanDark">
                 <ShieldCheck className="h-3.5 w-3.5" />
-                ABES Cloud Hackathon 2026
-              </Badge>
-              <Badge variant="navy" className="font-mono">
-                Problem Statement 2
+                ABES Cloud Hackathon 2026 · Problem Statement 2
               </Badge>
             </div>
 
@@ -127,7 +126,7 @@ export function LandingPage() {
                 href="/how-we-decide"
                 className="inline-flex h-11 items-center gap-1.5 px-3 text-sm font-medium text-slate-300 transition-colors hover:text-white"
               >
-                <BookOpenCheck className="h-4 w-4 text-[#22D3EE]" />
+                <BookOpenCheck className="h-4 w-4 text-[#4F8CFF]" />
                 <span>How We Decide</span>
               </Link>
             </div>
@@ -136,12 +135,12 @@ export function LandingPage() {
           <div className="lg:col-span-5">
             <div className="rounded-xl border border-white/10 bg-[#111A2E] p-5">
               <div className="flex items-center justify-between border-b border-white/10 pb-3.5">
-                <div className="flex items-center gap-2 text-xs font-semibold tracking-wider text-slate-300 uppercase">
-                  <Server className="h-3.5 w-3.5 text-[#22D3EE]" />
+                <div className="flex items-center gap-2 text-xs font-semibold text-slate-200">
+                  <Server className="h-3.5 w-3.5 text-[#4F8CFF]" />
                   <span>Advisory Engine Parameters</span>
                 </div>
-                <span className="font-mono text-[11px] text-[#4F8CFF]">
-                  Rate Card v1
+                <span className="text-xs font-medium text-[#93C5FD]">
+                  Official Rate Card
                 </span>
               </div>
 
@@ -152,7 +151,7 @@ export function LandingPage() {
                     className="flex items-center justify-between gap-4 py-2.5 text-xs"
                   >
                     <dt className="text-slate-400">{spec.label}</dt>
-                    <dd className="font-mono font-medium tabular-nums text-white text-right">
+                    <dd className="font-medium tabular-nums text-white text-right">
                       {spec.value}
                     </dd>
                   </div>
@@ -167,7 +166,7 @@ export function LandingPage() {
       <section className="space-y-6">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <p className="text-xs font-semibold tracking-wider text-[#2563EB] uppercase">
+            <p className="text-xs font-semibold text-[#2563EB]">
               End-to-End Advisory Flow
             </p>
             <h2 className="mt-1 text-2xl font-semibold tracking-tight text-[#111827]">
@@ -193,7 +192,7 @@ export function LandingPage() {
                     <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-50 text-[#2563EB]">
                       <Icon className="h-4.5 w-4.5" />
                     </div>
-                    <span className="font-mono text-xs font-semibold text-[#64748B]">
+                    <span className="text-xs font-semibold tabular-nums text-[#64748B]">
                       {item.step}
                     </span>
                   </div>
@@ -218,7 +217,7 @@ export function LandingPage() {
       {/* Official Rate Card Summary */}
       <section className="space-y-6">
         <div>
-          <p className="text-xs font-semibold tracking-wider text-[#2563EB] uppercase">
+          <p className="text-xs font-semibold text-[#2563EB]">
             Official ABES Cloud Rate Card
           </p>
           <h2 className="mt-1 text-2xl font-semibold tracking-tight text-[#111827]">
@@ -244,7 +243,9 @@ export function LandingPage() {
                       <th className="px-4 py-3 text-right">RAM</th>
                       <th className="px-4 py-3 text-right">Capacity</th>
                       <th className="px-4 py-3 text-right">On-Demand</th>
-                      <th className="px-5 py-3 text-right">Reserved (-40%)</th>
+                      <th className="px-5 py-3 text-right">
+                        Reserved (-{RATE_CARD_METRICS.reservedDiscountPct}%)
+                      </th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 tabular-nums">
@@ -253,19 +254,19 @@ export function LandingPage() {
                         <td className="px-5 py-3 font-medium text-[#111827]">
                           {tier.name}
                         </td>
-                        <td className="px-4 py-3 text-right font-mono text-xs text-[#475569]">
+                        <td className="px-4 py-3 text-right text-xs text-[#475569]">
                           {tier.vcpu}
                         </td>
-                        <td className="px-4 py-3 text-right font-mono text-xs text-[#475569]">
+                        <td className="px-4 py-3 text-right text-xs text-[#475569]">
                           {tier.ramGb} GB
                         </td>
-                        <td className="px-4 py-3 text-right font-mono text-xs text-[#475569]">
-                          {tier.capacityRps} req/s
+                        <td className="px-4 py-3 text-right text-xs text-[#475569]">
+                          {formatIndianNumber(tier.capacityRps)} req/s
                         </td>
-                        <td className="px-4 py-3 text-right font-mono text-xs font-semibold text-[#111827]">
-                          ₹{tier.hourlyPriceInr}/hr
+                        <td className="px-4 py-3 text-right text-xs font-semibold text-[#111827]">
+                          ₹{formatIndianNumber(tier.hourlyPriceInr)}/hr
                         </td>
-                        <td className="px-5 py-3 text-right font-mono text-xs font-semibold text-[#2563EB]">
+                        <td className="px-5 py-3 text-right text-xs font-semibold text-[#2563EB]">
                           ₹{(tier.hourlyPriceInr * RESERVED_IAAS_POLICY.effectiveMultiplier).toFixed(2)}/hr
                         </td>
                       </tr>
@@ -287,32 +288,34 @@ export function LandingPage() {
               <dl className="divide-y divide-slate-100 text-sm">
                 <div className="flex items-baseline justify-between gap-3 py-2.5 first:pt-0">
                   <dt className="text-[#64748B]">PaaS Instance</dt>
-                  <dd className="font-mono text-xs font-semibold tabular-nums text-[#111827]">
-                    ₹{PAAS_PRICING.hourlyPriceInr}/hr ({PAAS_PRICING.capacityRps} req/s)
+                  <dd className="text-xs font-semibold tabular-nums text-[#111827]">
+                    ₹{formatIndianNumber(PAAS_PRICING.hourlyPriceInr)}/hr ({formatIndianNumber(PAAS_PRICING.capacityRps)} req/s)
                   </dd>
                 </div>
                 <div className="flex items-baseline justify-between gap-3 py-2.5">
                   <dt className="text-[#64748B]">SaaS License</dt>
-                  <dd className="font-mono text-xs font-semibold tabular-nums text-[#111827]">
-                    ₹{SAAS_PRICING.monthlyPerUserInr}/user/mo
+                  <dd className="text-xs font-semibold tabular-nums text-[#111827]">
+                    ₹{formatIndianNumber(SAAS_PRICING.monthlyPerUserInr)}/user/mo
                   </dd>
                 </div>
                 <div className="flex items-baseline justify-between gap-3 py-2.5">
-                  <dt className="text-[#64748B]">On-Premise (36m)</dt>
-                  <dd className="font-mono text-xs font-semibold tabular-nums text-[#111827]">
-                    ₹{onPremMonthly.toFixed(2)}/mo
+                  <dt className="text-[#64748B]">
+                    On-Premise ({ON_PREMISE_PRICING.amortizationMonths}m)
+                  </dt>
+                  <dd className="text-xs font-semibold tabular-nums text-[#111827]">
+                    ₹{formatIndianNumber(onPremMonthly, 2)}/mo/srv
                   </dd>
                 </div>
                 <div className="flex items-baseline justify-between gap-3 py-2.5">
                   <dt className="text-[#64748B]">Block Storage</dt>
-                  <dd className="font-mono text-xs font-semibold tabular-nums text-[#111827]">
-                    ₹{ANCILLARY_RATES.storagePerGbMonthlyInr}/GB/mo
+                  <dd className="text-xs font-semibold tabular-nums text-[#111827]">
+                    ₹{formatIndianNumber(ANCILLARY_RATES.storagePerGbMonthlyInr)}/GB/mo
                   </dd>
                 </div>
                 <div className="flex items-baseline justify-between gap-3 py-2.5 last:pb-0">
                   <dt className="text-[#64748B]">Data Transfer Out</dt>
-                  <dd className="font-mono text-xs font-semibold tabular-nums text-[#111827]">
-                    ₹{ANCILLARY_RATES.dataTransferPerGbInr}/GB
+                  <dd className="text-xs font-semibold tabular-nums text-[#111827]">
+                    ₹{formatIndianNumber(ANCILLARY_RATES.dataTransferPerGbInr)}/GB
                   </dd>
                 </div>
               </dl>
@@ -325,7 +328,7 @@ export function LandingPage() {
       <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-[0_1px_2px_rgba(11,16,32,0.04)] sm:p-8">
         <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
           <div className="max-w-2xl space-y-2">
-            <div className="inline-flex items-center gap-2 text-xs font-semibold tracking-wider text-[#2563EB] uppercase">
+            <div className="inline-flex items-center gap-2 text-xs font-semibold text-[#2563EB]">
               <Layers className="h-3.5 w-3.5" />
               <span>Scenario Repository &amp; Architecture</span>
             </div>

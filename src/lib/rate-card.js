@@ -44,8 +44,8 @@ export const IAAS_INSTANCES = [
 export const RESERVED_IAAS_POLICY = {
   discountRate: 0.4,
   effectiveMultiplier: 0.6,
-  billedHoursPerMonth: 720,
-  description: "40% discount vs on-demand IaaS; billed for all 720 hours/month.",
+  billedHoursPerMonth: SYSTEM_PARAMETERS.hoursPerMonth,
+  description: `${Math.round(0.4 * 100)}% discount vs on-demand IaaS; billed for all ${SYSTEM_PARAMETERS.hoursPerMonth} hours/month.`,
 };
 
 export const PAAS_PRICING = {
@@ -71,4 +71,11 @@ export const ON_PREMISE_PRICING = {
 export const ANCILLARY_RATES = {
   storagePerGbMonthlyInr: 2,
   dataTransferPerGbInr: 5,
+};
+
+export const RATE_CARD_METRICS = {
+  targetUtilizationPct: Math.round(SYSTEM_PARAMETERS.targetUtilization * 100),
+  reservedDiscountPct: Math.round(RESERVED_IAAS_POLICY.discountRate * 100),
+  onPremSingleServerNominalRps:
+    IAAS_INSTANCES.find((tier) => tier.id === "large")?.capacityRps || 400,
 };

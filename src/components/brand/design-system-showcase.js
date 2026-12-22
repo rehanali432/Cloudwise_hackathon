@@ -11,6 +11,11 @@ import {
 } from "lucide-react";
 import { COLOR_PALETTE_SWATCHES } from "@/lib/design-tokens";
 import {
+  IAAS_INSTANCES,
+  RATE_CARD_METRICS,
+  SYSTEM_PARAMETERS,
+} from "@/lib/rate-card";
+import {
   Alert,
   Badge,
   Button,
@@ -34,9 +39,9 @@ const INTERACTION_STATES = ["empty", "loading", "success", "error"];
 
 const HERO_TOKEN_ROWS = [
   { label: "Deep Navy", role: "Navigation rail & dark surfaces", hex: "#0B1020", border: "border-white/25" },
-  { label: "Electric Blue", role: "Brand accent & focus rings", hex: "#4F8CFF", border: "border-[#4F8CFF]/50" },
-  { label: "Telemetry Cyan", role: "Active icons & chart highlights", hex: "#22D3EE", border: "border-[#22D3EE]/50" },
+  { label: "Brand Blue", role: "Single accent & interactive focus", hex: "#2563EB", border: "border-[#4F8CFF]/50" },
   { label: "Canvas Light", role: "Primary workspace background", hex: "#F6F8FC", border: "border-white/30" },
+  { label: "Surface White", role: "Elevated cards & data tables", hex: "#FFFFFF", border: "border-white/30" },
 ];
 
 const BREAKPOINT_SPECS = [
@@ -181,11 +186,13 @@ export function DesignSystemShowcase() {
                   </p>
                 </div>
                 <div className="py-3.5 last:pb-0">
-                  <p className="font-mono text-[11px] text-[#64748B]">
-                    Tabular Numerals · Geist Mono &amp; .tabular-nums
+                  <p className="text-xs font-medium text-[#64748B]">
+                    IBM Plex Sans · Tabular Numerals (.tabular-nums)
                   </p>
-                  <p className="mt-1 font-mono text-sm font-medium tabular-nums text-[#111827]">
-                    720 hrs/mo · 70% target utilization · 100 req/s baseline
+                  <p className="mt-1 text-sm font-medium tabular-nums text-[#111827]">
+                    {SYSTEM_PARAMETERS.hoursPerMonth} hrs/mo ·{" "}
+                    {RATE_CARD_METRICS.targetUtilizationPct}% target utilization ·{" "}
+                    {IAAS_INSTANCES[0].capacityRps} req/s baseline
                   </p>
                 </div>
               </CardContent>
@@ -194,17 +201,16 @@ export function DesignSystemShowcase() {
             <div className="space-y-4">
               <MetricTile
                 tone="navy"
-                label="Dark Surface Variant"
+                label="Dark surface variant"
                 value="v1.0"
                 icon={Sparkles}
-                badge={<Badge variant="cyanDark">Phase P2</Badge>}
-                detail="High-contrast Deep Navy summary card for primary advisory callouts."
+                detail="High-contrast Deep Navy summary card for primary advisory verdicts."
               />
               <MetricTile
-                label="Light Surface Variant"
-                value="8 Tokens"
+                label="Light surface variant"
+                value="Single Accent"
                 icon={Palette}
-                badge={<Badge variant="primary">WCAG AA</Badge>}
+                badge={<Badge variant="primary">Clean Hierarchy</Badge>}
                 detail="White card surface with hairline borders and aligned tabular numerals."
               />
             </div>
@@ -253,8 +259,8 @@ export function DesignSystemShowcase() {
             </CardHeader>
             <CardContent className="space-y-6">
               <div className="space-y-2.5">
-                <p className="text-xs font-semibold tracking-wider text-[#64748B] uppercase">
-                  Button Variants
+                <p className="text-xs font-semibold text-[#64748B]">
+                  Button variants
                 </p>
                 <div className="flex flex-wrap items-center gap-2.5">
                   <Button variant="primary">Primary</Button>
@@ -267,7 +273,7 @@ export function DesignSystemShowcase() {
               </div>
 
               <div className="space-y-2.5">
-                <p className="text-xs font-semibold tracking-wider text-[#64748B] uppercase">
+                <p className="text-xs font-semibold text-[#64748B]">
                   Sizes
                 </p>
                 <div className="flex flex-wrap items-center gap-2.5">
@@ -278,16 +284,15 @@ export function DesignSystemShowcase() {
               </div>
 
               <div className="space-y-2.5">
-                <p className="text-xs font-semibold tracking-wider text-[#64748B] uppercase">
-                  Semantic Badges
+                <p className="text-xs font-semibold text-[#64748B]">
+                  Semantic badges
                 </p>
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge variant="default">Neutral</Badge>
                   <Badge variant="primary">PaaS</Badge>
                   <Badge variant="navy">IaaS</Badge>
-                  <Badge variant="cyan">Public Cloud</Badge>
                   <Badge variant="success">Recommended</Badge>
-                  <Badge variant="warning">Scale Delay</Badge>
+                  <Badge variant="warning">Reference Only</Badge>
                   <Badge variant="error">SLA Breach</Badge>
                 </div>
               </div>
@@ -458,8 +463,8 @@ export function DesignSystemShowcase() {
       <section className="overflow-hidden rounded-2xl border border-slate-800 bg-[#0B1020] p-6 text-white shadow-sm sm:p-8 lg:p-10">
         <div className="grid gap-8 lg:grid-cols-12 lg:items-center">
           <div className="space-y-4 lg:col-span-7">
-            <p className="font-mono text-xs font-medium tracking-wider text-[#22D3EE] uppercase">
-              Design System · Phase 2 Specification
+            <p className="text-xs font-medium text-[#93C5FD]">
+              Design System Specification
             </p>
 
             <h1 className="text-2xl font-semibold tracking-tight text-white sm:text-4xl">

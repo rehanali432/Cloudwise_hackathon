@@ -3,21 +3,18 @@
 import Link from "next/link";
 import {
   Activity,
-  AlertTriangle,
   ArrowRight,
-  CheckCircle2,
-  Compass,
-  IndianRupee,
   Info,
   ShieldAlert,
   SlidersHorizontal,
-  TrendingDown,
 } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn, formatIndianNumber } from "@/lib/utils";
 import { calculateMonthlyCosts, formatInr } from "@/lib/cost-engine";
+import { RATE_CARD_METRICS, SYSTEM_PARAMETERS } from "@/lib/rate-card";
 import { validateWorkload } from "@/lib/workload";
 import { useWorkload } from "@/components/providers/workload-provider";
 import { PageHeader } from "@/components/layout/page-header";
+import { AdvisoryVerdict } from "@/components/shared/advisory-verdict";
 import {
   Alert,
   Badge,
@@ -27,7 +24,6 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
-  MetricTile,
   StateBlock,
 } from "@/components/ui";
 import { CostComparisonChart } from "./cost-comparison-chart";
@@ -44,13 +40,13 @@ export function CostComparisonView() {
         <PageHeader
           eyebrow="Advisory & Modeling"
           title="Monthly Cost Comparison"
-          description="Compare 720-hour monthly cloud and on-premise costs under the official ABES rate card."
+          description={`Compare ${formatIndianNumber(SYSTEM_PARAMETERS.hoursPerMonth)}-hour monthly costs under the rate card.`}
         />
         <StateBlock
           variant="error"
           icon={ShieldAlert}
-          title="Valid Workload Required"
-          description="Correct invalid workload inputs in the Analyzer before generating cost comparisons."
+          title="Workload inputs are incomplete or invalid"
+          description="One or more required fields (users, storage, egress, or the 24 hourly request values) failed validation. Open the Workload Analyzer and correct the highlighted fields to view costs."
           actions={
             <Link
               href="/analyzer"
@@ -71,23 +67,20 @@ export function CostComparisonView() {
     sizing,
     ancillary,
     options,
-    cheapestOption,
-    recommendedOption,
+    isCampusRestricted,
     driverInsights,
     assumptions,
   } = report;
 
+  const targetUtilPct = RATE_CARD_METRICS.targetUtilizationPct;
   const onPremOption = options.find((o) => o.id === "on-premise");
-  const recommendedDiffVsCheapest =
-    recommendedOption.totalMonthlyCostInr - cheapestOption.totalMonthlyCostInr;
 
   return (
     <div className="space-y-6">
       <PageHeader
         eyebrow="Advisory & Modeling"
         title="Monthly Cost Comparison"
-        description={`30-day (720-hour) cost estimate for "${workload.name}" (${workload.users} users · ${sizing.peakRps} req/s peak · ${ancillary.storageGb} GB storage · ${ancillary.dataTransferOutGb} GB out).`}
-        badge="720 hrs / mo"
+        description={`${formatIndianNumber(SYSTEM_PARAMETERS.daysPerMonth)}-day (${formatIndianNumber(SYSTEM_PARAMETERS.hoursPerMonth)}-hour) breakdown across the 5 standard models for "${workload.name}" (${formatIndianNumber(workload.users)} users · ${formatIndianNumber(sizing.peakRps)} req/s peak · ${formatIndianNumber(ancillary.storageGb)} GB storage · ${formatIndianNumber(ancillary.dataTransferOutGb)} GB out).`}
         actions={
           <>
             <Link
@@ -108,64 +101,56 @@ export function CostComparisonView() {
         }
       />
 
+      <AdvisoryVerdict
+        workload={workload}
+        ctaHref="/results"
+        ctaLabel="View full model recommendations"
+      />
+
       {!analyzedWorkload ? (
-        <Alert variant="info" title="Live Draft Estimate">
-          Calculating costs from your active Workload Analyzer draft.
+        <Alert variant="info" title="Live draft estimate">
+          Costs below reflect your active Workload Analyzer draft.
         </Alert>
       ) : null}
 
-      {/* Key Summary Tiles */}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <MetricTile
-          tone="navy"
-          label="Cheapest Option"
-          value={formatInr(cheapestOption.totalMonthlyCostInr)}
-          icon={TrendingDown}
-          badge={<Badge variant="cyanDark">{cheapestOption.name}</Badge>}
-          detail={`${cheapestOption.pctSavingsVsMostExpensive}% lower than the highest-cost option.`}
-        />
-        <MetricTile
-          label="Recommended Fit"
-          value={formatInr(recommendedOption.totalMonthlyCostInr)}
-          icon={Compass}
-          badge={<Badge variant="primary">{recommendedOption.name}</Badge>}
-          detail={
-            recommendedDiffVsCheapest <= 0.01
-              ? "Recommended architectural option is also the lowest-cost option."
-              : `+${formatInr(recommendedDiffVsCheapest)}/mo vs cheapest due to architectural requirements.`
-          }
-        />
-        <MetricTile
-          label="Optimal IaaS Sizing"
-          value={`${sizing.iaasTier.requiredInstances} × ${sizing.iaasTier.name}`}
-          icon={IndianRupee}
-          badge={<Badge variant="outline">70% util</Badge>}
-          detail={`${sizing.iaasTier.effectiveCapacityRps} eff. req/s per VM · ₹${sizing.iaasTier.hourlyComputeInr}/hr on-demand.`}
-        />
-        <MetricTile
-          label="Storage & Egress"
-          value={formatInr(ancillary.storageCostInr + ancillary.transferCostInr)}
-          icon={CheckCircle2}
-          badge={<Badge variant="default">Cloud Add-ons</Badge>}
-          detail={`Storage ${formatInr(ancillary.storageCostInr)} + Transfer ${formatInr(ancillary.transferCostInr)}.`}
-        />
-      </div>
+      {isCampusRestricted ? (
+        <Alert
+          variant="warning"
+          title="On-campus residency active: public-cloud rates are reference only"
+        >
+          Because data must remain on campus, public-cloud prices (On-demand
+          IaaS, Reserved IaaS, PaaS, SaaS, and Mixed Base + Burst) are shown as{" "}
+          <strong>off-campus reference figures only</strong>—not as the cost of
+          your Private deployment. On-premise (
+          {formatIndianNumber(sizing.onPremServers)} Large server(s) at{" "}
+          {formatInr(onPremOption.totalMonthlyCostInr)}/mo) is the compliant
+          on-campus baseline.
+        </Alert>
+      ) : null}
 
-      {onPremOption?.exceedsSingleVmCapacity ? (
-        <Alert variant="warning" title="On-Premise Single-VM Capacity Note">
-          Your peak demand ({sizing.peakRps} req/s) exceeds a single On-premise
-          Large VM&apos;s {onPremOption.effectiveCapacityRps} req/s effective
-          capacity (70% of 400 req/s). Additional on-premise servers would be
-          needed in production.
+      {sizing.onPremServers > 1 ? (
+        <Alert variant="info" title="On-premise multi-server scaling applied">
+          Peak demand ({formatIndianNumber(sizing.peakRps)} req/s) exceeds 1
+          Large server&apos;s{" "}
+          {formatIndianNumber(sizing.onPremSizing.singleServerEffectiveRps)} req/s
+          effective capacity ({targetUtilPct}% of{" "}
+          {formatIndianNumber(sizing.onPremSizing.nominalPerServerRps)} req/s).
+          On-premise servers = max(
+          {formatIndianNumber(SYSTEM_PARAMETERS.minimumInstances)}, ceil(peak /
+          ({formatIndianNumber(sizing.onPremSizing.nominalPerServerRps)} ×{" "}
+          {targetUtilPct}%))) = {formatIndianNumber(sizing.onPremServers)} Large
+          servers ({formatInr(onPremOption.totalMonthlyCostInr)}/mo amortized).
         </Alert>
       ) : null}
 
       {/* Stacked Cost Visualization */}
       <Card>
         <CardHeader>
-          <CardTitle>Total Monthly Cost Breakdown (Compute + Storage + Transfer)</CardTitle>
+          <CardTitle>Total Monthly Cost Breakdown</CardTitle>
           <CardDescription>
-            Visual comparison across all 5 CloudWise models over 720 monthly hours.
+            Compute, storage, and transfer totals across the 5 standard models over{" "}
+            {formatIndianNumber(SYSTEM_PARAMETERS.hoursPerMonth)} monthly hours
+            (Mixed Base + Burst is shown separately below).
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -173,16 +158,86 @@ export function CostComparisonView() {
         </CardContent>
       </Card>
 
-      {/* Detailed Comparison Table */}
+      {/* 390px-friendly Stacked List + Desktop Comparison Table */}
       <Card className="overflow-hidden">
         <CardHeader>
-          <CardTitle>Side-by-Side Rate-Card Breakdown</CardTitle>
+          <CardTitle>5-Model Monthly Cost Comparison</CardTitle>
           <CardDescription>
-            Itemized compute, storage, data transfer, and savings relative to On-demand IaaS.
+            &ldquo;Cheapest&rdquo; compares the 5 standard models below; the separate Mixed Base + Burst strategy can cost less.
           </CardDescription>
         </CardHeader>
         <CardContent className="px-0 pb-0">
-          <div className="overflow-x-auto">
+          {/* Mobile stacked summary so totals are visible at 390px with zero sideways scroll */}
+          <div className="divide-y divide-slate-100 border-t border-slate-200 md:hidden">
+            {options.map((opt) => (
+              <div
+                key={opt.id}
+                className={cn(
+                  "space-y-2.5 px-4 py-4",
+                  opt.isCheapest && "bg-emerald-50/30"
+                )}
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-[#111827]">
+                      {opt.name}
+                    </p>
+                    <p className="mt-0.5 text-xs text-[#64748B]">
+                      {opt.instanceLabel} · {opt.unitRateLabel}
+                    </p>
+                  </div>
+                  <div className="shrink-0 text-right tabular-nums">
+                    <p className="text-base font-semibold text-[#111827]">
+                      {formatInr(opt.totalMonthlyCostInr)}
+                    </p>
+                    <p className="text-[11px] text-[#64748B]">
+                      {opt.id === "on-demand-iaas"
+                        ? "Baseline"
+                        : opt.savingsVsOnDemandInr >= 0
+                          ? `-${opt.pctSavingsVsOnDemand}% vs On-Dmd`
+                          : `+${Math.abs(opt.pctSavingsVsOnDemand)}% vs On-Dmd`}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap gap-1.5">
+                  {opt.isCheapest ? (
+                    <Badge variant="success">Cheapest (5 models)</Badge>
+                  ) : null}
+                  {opt.isRecommended ? (
+                    <Badge variant="primary">Recommended</Badge>
+                  ) : null}
+                  {opt.isReferenceOnly ? (
+                    <Badge variant="warning">Reference only (off-campus)</Badge>
+                  ) : null}
+                </div>
+
+                <dl className="grid grid-cols-3 gap-2 rounded-lg bg-slate-50 px-3 py-2 text-[11px] tabular-nums">
+                  <div>
+                    <dt className="text-[#64748B]">Compute</dt>
+                    <dd className="font-medium text-[#111827]">
+                      {formatInr(opt.computeCostInr)}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-[#64748B]">Storage</dt>
+                    <dd className="font-medium text-[#111827]">
+                      {formatInr(opt.storageCostInr)}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-[#64748B]">Transfer</dt>
+                    <dd className="font-medium text-[#111827]">
+                      {formatInr(opt.transferCostInr)}
+                    </dd>
+                  </div>
+                </dl>
+              </div>
+            ))}
+          </div>
+
+          {/* Desktop 7-column comparison table */}
+          <div className="hidden overflow-x-auto md:block">
             <table className="w-full text-left text-sm">
               <thead>
                 <tr className="border-y border-slate-200 bg-slate-50 text-xs font-semibold text-[#64748B]">
@@ -205,24 +260,21 @@ export function CostComparisonView() {
                     )}
                   >
                     <td className="px-5 py-3.5">
-                      <div className="flex flex-wrap items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <span className="font-semibold text-[#111827]">
                           {opt.name}
                         </span>
                         {opt.isCheapest ? (
-                          <Badge variant="success">Cheapest</Badge>
+                          <Badge variant="success">Cheapest (5 models)</Badge>
                         ) : null}
                         {opt.isRecommended ? (
                           <Badge variant="primary">Recommended</Badge>
                         ) : null}
-                        {opt.exceedsSingleVmCapacity ? (
-                          <Badge variant="warning">
-                            <AlertTriangle className="h-3 w-3" />
-                            Over 1 VM cap
-                          </Badge>
+                        {opt.isReferenceOnly ? (
+                          <Badge variant="warning">Reference only (off-campus)</Badge>
                         ) : null}
                       </div>
-                      <p className="mt-0.5 font-mono text-[11px] text-[#64748B]">
+                      <p className="mt-0.5 text-[11px] text-[#64748B]">
                         {opt.formulaNote}
                       </p>
                     </td>
@@ -230,23 +282,23 @@ export function CostComparisonView() {
                       <span className="font-medium text-[#111827]">
                         {opt.instanceLabel}
                       </span>
-                      <span className="block font-mono text-[11px] text-[#64748B]">
+                      <span className="block text-[11px] text-[#64748B]">
                         {opt.unitRateLabel}
                       </span>
                     </td>
-                    <td className="px-4 py-3.5 text-right font-mono text-xs text-[#111827]">
+                    <td className="px-4 py-3.5 text-right text-xs text-[#111827]">
                       {formatInr(opt.computeCostInr)}
                     </td>
-                    <td className="px-4 py-3.5 text-right font-mono text-xs text-[#475569]">
+                    <td className="px-4 py-3.5 text-right text-xs text-[#475569]">
                       {formatInr(opt.storageCostInr)}
                     </td>
-                    <td className="px-4 py-3.5 text-right font-mono text-xs text-[#475569]">
+                    <td className="px-4 py-3.5 text-right text-xs text-[#475569]">
                       {formatInr(opt.transferCostInr)}
                     </td>
-                    <td className="px-4 py-3.5 text-right font-mono text-sm font-semibold text-[#111827]">
+                    <td className="px-4 py-3.5 text-right text-sm font-semibold text-[#111827]">
                       {formatInr(opt.totalMonthlyCostInr)}
                     </td>
-                    <td className="px-5 py-3.5 text-right font-mono text-xs">
+                    <td className="px-5 py-3.5 text-right text-xs">
                       {opt.id === "on-demand-iaas" ? (
                         <span className="text-[#64748B]">Baseline</span>
                       ) : opt.savingsVsOnDemandInr >= 0 ? (
@@ -267,13 +319,14 @@ export function CostComparisonView() {
         </CardContent>
       </Card>
 
-      {/* IaaS Sizing Justification + Cost Drivers + Assumptions */}
+      {/* Sizing & Assumptions */}
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle>IaaS VM Tier Sizing Comparison</CardTitle>
+            <CardTitle>IaaS VM Tier Sizing</CardTitle>
             <CardDescription>
-              Evaluating Small, Medium, and Large instances at 70% target utilization for {sizing.peakRps} req/s peak.
+              Smallest cost-optimal tier at {targetUtilPct}% target utilization for{" "}
+              {formatIndianNumber(sizing.peakRps)} req/s peak.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
@@ -299,13 +352,13 @@ export function CostComparisonView() {
                       ) : null}
                     </div>
                     <p className="mt-0.5 text-[#64748B]">
-                      Effective capacity {tier.effectiveCapacityRps} req/s ·{" "}
-                      {tier.requiredInstances} instance(s) needed
+                      {formatIndianNumber(tier.effectiveCapacityRps)} eff. req/s ·{" "}
+                      {formatIndianNumber(tier.requiredInstances)} instance(s) needed
                     </p>
                   </div>
-                  <div className="text-right font-mono tabular-nums">
+                  <div className="text-right tabular-nums">
                     <p className="font-semibold text-[#111827]">
-                      ₹{tier.hourlyComputeInr}/hr
+                      ₹{formatIndianNumber(tier.hourlyComputeInr)}/hr
                     </p>
                     <p className="text-[11px] text-[#64748B]">
                       {formatInr(tier.monthlyOnDemandComputeInr)}/mo
@@ -324,18 +377,18 @@ export function CostComparisonView() {
               <CardTitle>Cost Drivers &amp; Assumptions</CardTitle>
             </div>
             <CardDescription>
-              Why total costs diverge across models and how storage/transfer apply.
+              How rate-card rules, server counts, storage, and egress shape monthly totals.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-2">
-              <p className="text-xs font-semibold tracking-wider text-[#64748B] uppercase">
-                Key Economic Drivers
+              <p className="text-xs font-semibold text-[#111827]">
+                Key economic drivers
               </p>
               <ul className="space-y-1.5 text-xs leading-relaxed text-[#475569]">
                 {driverInsights.map((insight) => (
                   <li key={insight} className="flex items-start gap-2">
-                    <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#4F8CFF]" />
+                    <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#2563EB]" />
                     <span>{insight}</span>
                   </li>
                 ))}
@@ -343,8 +396,8 @@ export function CostComparisonView() {
             </div>
 
             <div className="space-y-2 border-t border-slate-100 pt-3">
-              <p className="text-xs font-semibold tracking-wider text-[#64748B] uppercase">
-                Billing &amp; Sizing Assumptions
+              <p className="text-xs font-semibold text-[#111827]">
+                Billing &amp; sizing assumptions
               </p>
               <ul className="space-y-1.5 text-xs leading-relaxed text-[#64748B]">
                 {assumptions.map((item) => (
@@ -366,7 +419,7 @@ export function CostComparisonView() {
         </Card>
       </div>
 
-      {/* Phase 11 Bonus Analytics */}
+      {/* Break-Even, Mixed Base+Burst & PDF */}
       <BonusAnalyticsPanel workload={workload} />
     </div>
   );
