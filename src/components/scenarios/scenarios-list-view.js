@@ -17,6 +17,7 @@ import {
 import { formatInr } from "@/lib/cost-engine";
 import { formatIndianNumber } from "@/lib/utils";
 import { useWorkload } from "@/components/providers/workload-provider";
+import { AdminKeyInput } from "@/components/scenarios/admin-key-input";
 import { PageHeader } from "@/components/layout/page-header";
 import {
   Alert,
@@ -30,7 +31,6 @@ import {
   CardHeader,
   CardTitle,
   CardSkeleton,
-  Input,
   StateBlock,
 } from "@/components/ui";
 
@@ -339,13 +339,13 @@ export function ScenariosListView() {
 
                   {isConfirming ? (
                     <div className="flex w-full flex-col gap-2 pt-1 sm:w-auto sm:flex-row sm:items-center">
-                      <Input
-                        type="password"
+                      <AdminKeyInput
                         value={adminKey}
                         onChange={(e) => setAdminKey(e.target.value)}
                         placeholder="Admin key"
-                        aria-label="Admin key to delete scenario"
-                        className="h-8 w-full text-xs sm:w-36"
+                        ariaLabel="Admin key to delete scenario"
+                        className="w-full sm:w-44"
+                        inputClassName="h-8 text-xs"
                       />
                       <div className="flex items-center gap-1.5">
                         <Button

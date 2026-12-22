@@ -2,17 +2,30 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { BookmarkCheck, Check, Copy, ExternalLink, Loader2, Save } from "lucide-react";
+import {
+  BookmarkCheck,
+  Check,
+  Copy,
+  ExternalLink,
+  Loader2,
+  Plus,
+  Save,
+} from "lucide-react";
 import { validateWorkload } from "@/lib/workload";
 import { useWorkload } from "@/components/providers/workload-provider";
-import { Alert, Button, buttonVariants, Input } from "@/components/ui";
+import { AdminKeyInput } from "@/components/scenarios/admin-key-input";
+import { Alert, Button, buttonVariants } from "@/components/ui";
 
 /**
  * Persists the current workload to Supabase PostgreSQL via /api/scenarios
  * and exposes the shareable /scenario/{id} URL immediately on success.
  */
 export function SaveScenarioButton({ workload }) {
-  const { editingScenarioId, loadWorkloadIntoWorkspace } = useWorkload();
+  const {
+    editingScenarioId,
+    loadWorkloadIntoWorkspace,
+    clearEditingScenario,
+  } = useWorkload();
   const [saving, setSaving] = useState(false);
   const [savedRecord, setSavedRecord] = useState(null);
   const [errorMessage, setErrorMessage] = useState("");
@@ -52,6 +65,13 @@ export function SaveScenarioButton({ workload }) {
       const payload = await response.json();
 
       if (!response.ok) {
+        if (targetId && response.status === 404) {
+          clearEditingScenario();
+          setErrorMessage(
+            "The previously linked scenario no longer exists in the database, so this draft was detached. Click Save Scenario now to store it as a new record."
+          );
+          return;
+        }
         setErrorMessage(
           payload?.error ||
             "Unable to save scenario. Check your inputs or database settings on /about and try again."
@@ -61,6 +81,7 @@ export function SaveScenarioButton({ workload }) {
 
       const saved = payload.scenario;
       setSavedRecord(saved);
+      setAdminKey("");
       loadWorkloadIntoWorkspace(saved.workload, saved.id);
     } catch {
       setErrorMessage(
@@ -85,34 +106,9 @@ export function SaveScenarioButton({ workload }) {
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap gap-2">
-        <Button
-          type="button"
-          variant="navy"
-          size="sm"
-          disabled={saving}
-          onClick={() => handleSave(false)}
-        >
-          {saving ? (
-            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-          ) : (
-            <Save className="h-3.5 w-3.5" />
-          )}
-          <span>
-            {editingScenarioId ? "Update Saved Scenario" : "Save Scenario"}
-          </span>
-        </Button>
-
-        {editingScenarioId ? (
-          <>
-            <Input
-              type="password"
-              value={adminKey}
-              onChange={(e) => setAdminKey(e.target.value)}
-              placeholder="Admin key (to update existing)"
-              aria-label="Admin key to update existing scenario"
-              className="h-8 w-52 text-xs"
-            />
+      {editingScenarioId ? (
+        <div className="space-y-2.5">
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               type="button"
               variant="outline"
@@ -120,11 +116,56 @@ export function SaveScenarioButton({ workload }) {
               disabled={saving}
               onClick={() => handleSave(true)}
             >
-              <span>Save as Copy</span>
+              <Plus className="h-3.5 w-3.5" />
+              <span>Save as Copy (no key needed)</span>
             </Button>
-          </>
-        ) : null}
-      </div>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              disabled={saving}
+              onClick={() => handleSave(false)}
+            >
+              {saving ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Save className="h-3.5 w-3.5" />
+              )}
+              <span>Update Existing</span>
+            </Button>
+          </div>
+
+          <div className="space-y-1">
+            <AdminKeyInput
+              id="analyzer-update-admin-key"
+              value={adminKey}
+              onChange={(e) => setAdminKey(e.target.value)}
+              placeholder="Admin key (only to overwrite existing)"
+              ariaLabel="Admin key to update existing scenario"
+              inputClassName="h-8 text-xs"
+            />
+            <p className="text-[11px] text-slate-400">
+              Admin key is only required to overwrite an existing saved scenario.
+            </p>
+          </div>
+        </div>
+      ) : (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={saving}
+          onClick={() => handleSave(true)}
+          className="w-full"
+        >
+          {saving ? (
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          ) : (
+            <Save className="h-3.5 w-3.5" />
+          )}
+          <span>Save Scenario to Database</span>
+        </Button>
+      )}
 
       {errorMessage ? (
         <Alert variant="error" title="Could not save scenario">

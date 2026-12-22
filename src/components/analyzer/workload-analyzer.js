@@ -77,6 +77,7 @@ export function WorkloadAnalyzer() {
     draftWorkload,
     analyzedWorkload,
     updateDraft,
+    startNewWorkloadDraft,
     commitAnalyzedWorkload,
   } = useWorkload();
 
@@ -103,7 +104,7 @@ export function WorkloadAnalyzer() {
   function applyTemplate(templateId) {
     const tpl = getTemplateById(templateId);
     if (!tpl) return;
-    updateDraft({
+    startNewWorkloadDraft({
       ...tpl.workload,
       hourlyTraffic: [...tpl.workload.hourlyTraffic],
     });
@@ -154,7 +155,7 @@ export function WorkloadAnalyzer() {
   }
 
   function handleReset() {
-    updateDraft(getDefaultWorkload());
+    startNewWorkloadDraft(getDefaultWorkload());
     setValidationState({ errors: {}, hourlyErrors: {}, submitted: false });
   }
 
@@ -210,7 +211,7 @@ export function WorkloadAnalyzer() {
 
             <NaturalLanguageWorkloadAssistant
               onApplyWorkload={(parsedWorkload) => {
-                updateDraft(parsedWorkload);
+                startNewWorkloadDraft(parsedWorkload);
                 setValidationState({
                   errors: {},
                   hourlyErrors: {},

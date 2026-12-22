@@ -22,6 +22,7 @@ import { SYSTEM_PARAMETERS } from "@/lib/rate-card";
 import { downloadWorkloadPdfReport } from "@/lib/pdf-report";
 import { formatIndianNumber } from "@/lib/utils";
 import { PageHeader } from "@/components/layout/page-header";
+import { AdminKeyInput } from "@/components/scenarios/admin-key-input";
 import {
   Alert,
   Badge,
@@ -225,9 +226,8 @@ export function SharedScenarioView({ initialScenario }) {
                 required
                 hint="Required by server CLOUDWISE_ADMIN_API_KEY for editing or deleting this saved scenario."
               >
-                <Input
+                <AdminKeyInput
                   id="edit-admin-key"
-                  type="password"
                   value={adminKey}
                   onChange={(e) => setAdminKey(e.target.value)}
                   placeholder="Enter server admin key"
